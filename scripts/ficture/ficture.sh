@@ -47,7 +47,7 @@ key="Count"
 major_axis="X"
 min_ct_per_feature=20
 min_ct_dge=50; min_ct_anchor=20
-[ -n "$Z" ] && { min_ct_dge=7; min_ct_anchor=3; }  # one plane has ~1/7 of the transcripts
+[ -n "$Z" ] && { min_ct_dge=7; min_ct_anchor=3; train_width=10; }  # one plane has ~1/7 of the transcripts: lower thresholds, larger anchors
 
 BASE_OUT="${BASE_PATH}/samples"
 RUN_ROOT="${BASE_OUT}/${SAMPLE_ID}/results/Ficture${Z:+_z$Z}/output"
