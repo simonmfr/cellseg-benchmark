@@ -47,15 +47,22 @@ def find_candidates(cohort, exclude=(), tile=70, n=8, ref="vpt_3D_DAPI_PolyT", r
 
 
 @cache
-def _cell_types(sample, method):
-    with h5py.File(_adata_path(sample, method)) as f:
-        mask = ad.io.read_elem(f["obs/sample"]) == sample
-        ids = pd.Index(ad.io.read_elem(f["obs"][f["obs"].attrs["_index"]]))[mask]
-        return ids, np.asarray(ad.io.read_elem(f["obs/cell_type_revised"]))[mask].astype(str)
+def _cell_types(sample, method, vascular=False):
+    """cell_type_revised, or with vascular=True overridden by cell_type_incl_zonation where available."""
+    def read(path, col):
+        with h5py.File(path) as f:
+            mask = ad.io.read_elem(f["obs/sample"]) == sample
+            ids = pd.Index(ad.io.read_elem(f["obs"][f["obs"].attrs["_index"]]))[mask]
+            return pd.Series(np.asarray(ad.io.read_elem(f[f"obs/{col}"]))[mask].astype(str), index=ids)
+    ct = read(_adata_path(sample, method), "cell_type_revised")
+    vpath = _adata_path(sample, method).with_name("adata_vascular_subset.h5ad.gz")
+    if vascular and vpath.exists():
+        ct.update(read(vpath, "cell_type_incl_zonation"))
+    return ct.index, ct.to_numpy()
 
 
 def draw(ax, sdata, sample, method, box, style="outlines", qc="post", lw=0.4):
-    """Draw one method in box (xmin, ymin, size in µm) as outlines on DAPI, filled cell types or outlines on FICTURE transcripts.
+    """Draw one method in box (xmin, ymin, size in µm) as outlines on DAPI, filled cell types ("celltypes", or "vascular" with EC zonation) or outlines on FICTURE transcripts.
 
     qc="both" adds QC-removed cells as grey outlines.
     """
@@ -76,10 +83,10 @@ def draw(ax, sdata, sample, method, box, style="outlines", qc="post", lw=0.4):
     if method.startswith(tuple(_constants.methods_3D)):
         g = g.reset_index(drop=True)[["cell_id", "geometry"]].dissolve("cell_id")
     gi = g.index.astype(str)
-    ids, ct = _cell_types(sample, method)
+    ids, ct = _cell_types(sample, method, style == "vascular")
     ct = pd.Series(ct, index=ids.where(ids.isin(gi), ids.str.rsplit("-", n=1).str[0]))
     ct = ct[~ct.index.duplicated()].reindex(gi).to_numpy()
-    if style == "celltypes":
+    if style in ("celltypes", "vascular"):
         fill = pd.Series(ct).map(_constants.cell_type_colors).fillna("#e0e0e0").to_numpy()
         order = np.argsort(-g.area.to_numpy())
         g.iloc[order].plot(ax=ax, aspect=None, color=fill[order].tolist(), lw=0.4, edgecolor=[tuple(0.7 * v for v in to_rgb(c)) for c in fill[order]])
