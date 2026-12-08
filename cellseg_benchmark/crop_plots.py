@@ -48,7 +48,7 @@ def find_candidates(cohort, exclude=(), tile=70, n=8, ref="vpt_3D_DAPI_PolyT", r
 
 @cache
 def _cell_types(sample, method, vascular=False):
-    """cell_type_revised, or with vascular=True overridden by cell_type_incl_zonation where available."""
+    """cell_type_revised, or with vascular=True overridden by cell_type_vascular where available."""
     def read(path, col):
         with h5py.File(path) as f:
             mask = ad.io.read_elem(f["obs/sample"]) == sample
@@ -57,12 +57,12 @@ def _cell_types(sample, method, vascular=False):
     ct = read(_adata_path(sample, method), "cell_type_revised")
     vpath = _adata_path(sample, method).with_name("adata_vascular_subset.h5ad.gz")
     if vascular and vpath.exists():
-        ct.update(read(vpath, "cell_type_incl_zonation"))
+        ct.update(read(vpath, "cell_type_vascular"))
     return ct.index, ct.to_numpy()
 
 
 def draw(ax, sdata, sample, method, box, style="outlines", qc="post", lw=0.4):
-    """Draw one method in box (xmin, ymin, size in µm) as outlines on DAPI, filled cell types ("celltypes", or "vascular" with EC zonation) or outlines on FICTURE transcripts.
+    """Draw one method in box (xmin, ymin, size in µm) as outlines on DAPI, filled cell types ("celltypes", or "vascular" with vascular subtyping labels) or outlines on FICTURE transcripts.
 
     qc="both" adds QC-removed cells as grey outlines.
     """
