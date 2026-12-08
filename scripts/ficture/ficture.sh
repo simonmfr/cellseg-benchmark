@@ -4,13 +4,14 @@ export PATH=~/perl5/bin:$PATH
 export PERL5LIB=~/perl5/lib/perl5:${PERL5LIB:-}
 
 # --- Args ---
-if [ "$#" -ne 2 ]; then
-    echo "Usage: $0 <SAMPLE_ID> /path/to/detected_transcripts.csv"
+if [ "$#" -lt 2 ] || [ "$#" -gt 3 ]; then
+    echo "Usage: $0 <SAMPLE_ID> /path/to/detected_transcripts.csv [z_plane]"
     echo "Example: $0 foxf2_s2_r1 /path/to/foxf2_s2_r1/detected_transcripts.csv"
     exit 1
 fi
 SAMPLE_ID="$1"
 DETECTED_TRANSCRIPTS="$2"
+Z="${3:-}"  # optional: run on this global_z plane only, output to results/Ficture_z<Z>
 [ -f "$DETECTED_TRANSCRIPTS" ] || { echo "ERROR: input not found: $DETECTED_TRANSCRIPTS"; exit 1; }
 
 # --- Helper: sort a file, gzip to <file>.gz, drop the original ---
@@ -47,7 +48,7 @@ major_axis="X"
 min_ct_per_feature=20
 
 BASE_OUT="${BASE_PATH}/samples"
-RUN_ROOT="${BASE_OUT}/${SAMPLE_ID}/results/Ficture/output"
+RUN_ROOT="${BASE_OUT}/${SAMPLE_ID}/results/Ficture${Z:+_z$Z}/output"
 figure_path="${RUN_ROOT}/figure"
 path="${RUN_ROOT}/tmp"                             # intermediates, deleted after a successful run
 mkdir -p "$path" "$figure_path"
@@ -58,10 +59,11 @@ matrix="${path}/filtered.matrix.${iden}.tsv"
 feature="${path}/feature.clean.${iden}.tsv.gz"
 coor="${path}/coordinate_minmax.tsv"
 
-# --- Step 1: filter out Mbp transcripts ---
-echo "Step 1: filter Mbp"
+# --- Step 1: filter out Mbp transcripts (and other z planes) ---
+echo "Step 1: filter Mbp${Z:+, z=$Z}"
 filtered_csv="${path}/detected_transcripts_filtered.csv"
-grep -v "Mbp" "$DETECTED_TRANSCRIPTS" > "$filtered_csv"
+grep -v "Mbp" "$DETECTED_TRANSCRIPTS" | awk -F, -v z="$Z" 'NR==1{for(i=1;i<=NF;i++) if($i=="global_z") c=i; print; next} z=="" || $c==z' > "$filtered_csv"
+echo "Transcripts: $(($(wc -l < "$filtered_csv") - 1))"
 
 # --- Step 2: format with format_vizgen.py ---
 echo "Step 2: format_vizgen.py"
