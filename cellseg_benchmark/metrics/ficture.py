@@ -197,9 +197,9 @@ def _labelled_transcripts(sample, celltypes, method, base_path):
     # Observed label: segmentation cell type of the polygon each transcript lies in -> canonical.
     # 3D methods have one polygon per z plane: match transcripts to polygons of their own plane.
     if any(method.startswith(p) for p in _constants.methods_3D):
-        z_col = next((c for c in ("ZIndex", "layer") if c in boundaries.columns), None)
+        z_col = next((c for c in ("ZIndex", "layer", "z_plane") if c in boundaries.columns), None)
         if z_col is None:
-            raise ValueError(f"[{sample}/{method}] 3D boundaries have no ZIndex or layer column")
+            raise ValueError(f"[{sample}/{method}] 3D boundaries have no ZIndex, layer or z_plane column")
         points = sd.read_zarr(pathlib.Path(base_path) / "samples" / sample / "sdata_z3.zarr", selection=("points",))
         transcripts["z"] = points[f"{sample}_transcripts"]["z"].compute().to_numpy()
         del points
