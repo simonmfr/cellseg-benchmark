@@ -1,8 +1,7 @@
 import logging
-import random
 import re
 from pathlib import Path
-from typing import Any, Optional, Sequence
+from typing import Any, Optional
 
 import anndata as ad
 import numpy as np
@@ -11,131 +10,16 @@ import scanpy as sc
 import scipy.sparse as sp
 
 
-def pseudobulk_aggregate_and_filter(
-    adata: sc.AnnData,
-    subset_value: Optional[str] = None,
-    sample_key: str = "sample",
-    subset_key: str = "cell_type",
-    min_cells: int = 15,
-    obs_to_keep: Optional[Sequence[str]] = None,
-    replicates_per_patient: int = 1,
-    logger: Optional[logging.Logger] = None,
-) -> sc.AnnData:
-    """Aggregates gene expression from individual cells into donor-level pseudobulk profiles while filtering out donors with insufficient cell counts.
-
-    If subset_value is None, processes all cells without filtering (by subset_key).
-
-    By setting replicates_per_patient > 1, n pseudo-replicates are created per donor
-    by randomly splitting that donor's cells into n roughly equal parts.
-
-    Based on https://www.sc-best-practices.org/conditions/differential_gene_expression.html.
-    """
-    if obs_to_keep is None:
-        obs_to_keep = []
-    if logger is None:
-        logger = logging.getLogger(__name__)
-
-    # Subset
-    if subset_value is not None:
-        adata_cell_pop = adata[adata.obs[subset_key] == subset_value].copy()
-        if adata_cell_pop.n_obs == 0:
-            logger.warning(
-                f"\tNo cells for '{subset_key} == {subset_value}'. Skipping."
-            )
-            return sc.AnnData(
-                X=np.zeros((0, adata.n_vars)),
-                var=adata.var.copy(),
-                obs=pd.DataFrame(index=[]),
-            )
-    else:
-        logger.info(f"Processing all data (no subsetting by {subset_key})")
-        adata_cell_pop = adata.copy()
-
-    if sample_key not in adata_cell_pop.obs.columns:
-        raise KeyError(f"'{sample_key}' not found in adata.obs columns.")
-
-    # Per-donor sizes & filtering
-    size_by_donor = adata_cell_pop.obs.groupby(sample_key, observed=True).size()
-    donors_kept = [d for d, n in size_by_donor.items() if n >= min_cells]
-    donors_dropped = {d: int(n) for d, n in size_by_donor.items() if n < min_cells}
-
-    if donors_dropped:
-        logger.info(f"\tDropping samples with <{min_cells} cells: {donors_dropped}")
-
-    if len(donors_kept) == 0:
-        logger.warning(
-            f"\tAll donors below min_cells={min_cells} in this group; nothing to aggregate."
-        )
-        return sc.AnnData(
-            X=np.zeros((0, adata_cell_pop.n_vars)),
-            var=adata_cell_pop.var.copy(),
-            obs=pd.DataFrame(index=[]),
-        )
-
-    extra_obs = [c for c in obs_to_keep if c != sample_key]
-    out_rows = []
-
-    adata_cell_pop.obs[sample_key] = adata_cell_pop.obs[sample_key].astype(str)
-
-    total = len(donors_kept)
-    for j, donor in enumerate(donors_kept, 1):
-        if j in (1, total):
-            logger.info(f"\tProcessing donor {j}/{total}...")
-        adata_donor = adata_cell_pop[adata_cell_pop.obs[sample_key] == donor]
-        if adata_donor.n_obs == 0:
-            logger.debug(f"\tDonor {donor} has 0 cells after subsetting; skipping.")
-            continue
-
-        idx = list(adata_donor.obs_names)
-        random.shuffle(idx)
-        splits = np.array_split(np.array(idx), replicates_per_patient)
-
-        for rep_idx, rep_indices in enumerate(splits):
-            if len(rep_indices) == 0:
-                continue
-
-            adata_rep = adata_donor[rep_indices]
-            X = (
-                adata_rep.X.toarray()
-                if sp.issparse(adata_rep.X)
-                else np.asarray(adata_rep.X)
-            )
-
-            df_rep = pd.DataFrame(
-                X, index=adata_rep.obs_names, columns=adata_rep.var_names
-            )
-            obs_cols = [sample_key] + extra_obs
-            df_rep = df_rep.join(adata_rep.obs[obs_cols])
-
-            agg_dict = {gene: "sum" for gene in adata_rep.var_names}
-            for obs in extra_obs:
-                agg_dict[obs] = "first"
-
-            gb = df_rep.groupby(sample_key, observed=True).agg(agg_dict)
-            row = gb.loc[donor].copy()
-            row[sample_key] = donor
-            row.name = f"donor_{donor}_{rep_idx}"
-            out_rows.append(row)
-
-    if not out_rows:
-        logger.warning("\tNo rows produced after aggregation (nothing to write).")
-        return sc.AnnData(
-            X=np.zeros((0, adata_cell_pop.n_vars)),
-            var=adata_cell_pop.var.copy(),
-            obs=pd.DataFrame(index=[]),
-        )
-
-    df = pd.DataFrame(out_rows)
-    gene_cols = list(adata_cell_pop.var_names)
-    meta_cols = [c for c in df.columns if c not in gene_cols]
-    df = df[gene_cols + meta_cols]
-
-    adata_out = sc.AnnData(
-        X=df[gene_cols].values,
-        var=pd.DataFrame(index=gene_cols),
-        obs=df[meta_cols].copy(),
+def pseudobulk(adata, by, obs_keys=(), min_cells=15):
+    """Sum counts per `by` group; keep groups with >= min_cells cells. Adds n_cells_sum, volume_mean, volume_sum."""
+    pb = sc.get.aggregate(adata, by=by, func="sum", layer="counts")
+    pb.X = pb.layers.pop("sum").astype(np.int64)
+    g = adata.obs.groupby(by, observed=True)
+    meta = g["volume_final"].agg(
+        n_cells_sum="size", volume_mean="mean", volume_sum="sum"
     )
-    return adata_out
+    pb.obs = pb.obs.join(meta.join(g[list(obs_keys)].first()), on=by)
+    return pb[pb.obs["n_cells_sum"] >= min_cells].copy()
 
 
 def prepare_adata_for_rpy2(adata_, key="cell_type"):

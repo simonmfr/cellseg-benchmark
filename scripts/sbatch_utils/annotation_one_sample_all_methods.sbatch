@@ -14,12 +14,12 @@
 # Negative_Control_Rastered_5 is skipped unless SEG_METHOD is set; annotation_submit_sample.sh
 # submits it separately with more resources.
 #
-#   SAMPLE=foxf2_s2_r1 sbatch annotation_one_sample_all_methods.sbatch
-#   SAMPLE=foxf2_s2_r1 SEG_METHOD='^(cellpose|baysor)' sbatch annotation_one_sample_all_methods.sbatch
+#   SAMPLE=aging_s1_r1 sbatch annotation_one_sample_all_methods.sbatch
+#   SAMPLE=aging_s1_r1 SEG_METHOD='^(cellpose|baysor)' sbatch annotation_one_sample_all_methods.sbatch
 
 set -euo pipefail
 
-SAMPLE="${SAMPLE:?set SAMPLE, e.g. SAMPLE=foxf2_s2_r1}"
+SAMPLE="${SAMPLE:?set SAMPLE, e.g. SAMPLE=aging_s1_r1}"
 
 ROOT="/dss/dssfs03/pn52re/pn52re-dss-0001/cellseg-benchmark"
 RESULTS_DIR="$ROOT/samples/$SAMPLE/results"

@@ -42,7 +42,7 @@ def _load_one(
 def main():
     """Integrate adatas from a selected segmentation method."""
     parser = argparse.ArgumentParser(description=main.__doc__)
-    parser.add_argument("cohort", help="Cohort name, e.g., 'foxf2'")
+    parser.add_argument("cohort", help="Cohort name, e.g., 'aging'")
     parser.add_argument(
         "seg_method", help="Segmentation method, e.g., 'Cellpose_1_nuclei_model'"
     )
@@ -63,10 +63,6 @@ def main():
         for name, meta in sample_metadata_file.items()
         if meta.get("cohort") == args.cohort and name not in excluded_samples
     ]
-    if (
-        args.cohort == "htra1"
-    ):  # add WT samples from aging cohort as additional controls
-        yaml_samples += _constants.htra1_aging_controls
 
     logger.info("Loading data...")
     loads = []

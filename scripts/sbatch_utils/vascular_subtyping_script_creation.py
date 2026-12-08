@@ -3,7 +3,7 @@ import argparse
 import pathlib
 
 parser = argparse.ArgumentParser(description="Scripts for vascular subtyping.")
-parser.add_argument("cohort", help="Cohort name, e.g., 'foxf2'")
+parser.add_argument("cohort", help="Cohort name, e.g., 'aging'")
 parser.add_argument("--linux_cluster", action="store_true", help="Adapt sbatch call for linux cluster.")
 
 args = parser.parse_args()
@@ -12,7 +12,6 @@ if args.linux_cluster:
     SBATCH_DIR = BASE_PATH / "misc/sbatches/sbatch_vascular_subtyping_linux"
 else:
     SBATCH_DIR = BASE_PATH / "misc/sbatches/sbatch_vascular_subtyping"
-condition_col = "genotype" if args.cohort == "foxf2" else "condition"
 methods = [
     "Baysor_2D_Cellpose_1_DAPI_PolyT_0.2",
     "Baysor_2D_Cellpose_1_DAPI_PolyT_0.8",
@@ -100,7 +99,7 @@ source "$HOME/miniconda3/etc/profile.d/conda.sh"
 conda activate cellseg_benchmark
 
 set -eu
-python /dss/dssfs03/pn52re/pn52re-dss-0001/Git/cellseg-benchmark/scripts/seg_postprocessing/vascular_subtyping.py {args.cohort} {seg_method} --condition-col {condition_col}
+python /dss/dssfs03/pn52re/pn52re-dss-0001/Git/cellseg-benchmark/scripts/seg_postprocessing/vascular_subtyping.py {args.cohort} {seg_method}
 """)
     else:
         with open(sbatch_file, "w") as f:
@@ -116,5 +115,5 @@ python /dss/dssfs03/pn52re/pn52re-dss-0001/Git/cellseg-benchmark/scripts/seg_pos
 set -eu
 
 mamba activate seg_postprocessing
-python $HOME/gitrepos/cellseg-benchmark/scripts/seg_postprocessing/vascular_subtyping.py {args.cohort} {seg_method} --condition-col {condition_col}
+python $HOME/gitrepos/cellseg-benchmark/scripts/seg_postprocessing/vascular_subtyping.py {args.cohort} {seg_method}
 """)

@@ -12,12 +12,12 @@
 
 # Cell type annotation of one method of one sample. SEG_METHOD is a regex that must match exactly one method.
 #
-#   SAMPLE=foxf2_s2_r1 SEG_METHOD='^Cellpose_1_nuclei_model$' sbatch annotation_one_sample_one_method.sbatch
-#   SAMPLE=foxf2_s2_r1 SEG_METHOD='^Negative_Control_Rastered_5$' sbatch -t 1-12:00:00 --mem=100G annotation_one_sample_one_method.sbatch
+#   SAMPLE=aging_s1_r1 SEG_METHOD='^Cellpose_1_nuclei_model$' sbatch annotation_one_sample_one_method.sbatch
+#   SAMPLE=aging_s1_r1 SEG_METHOD='^Negative_Control_Rastered_5$' sbatch -t 1-12:00:00 --mem=100G annotation_one_sample_one_method.sbatch
 
 set -euo pipefail
 
-SAMPLE="${SAMPLE:?set SAMPLE, e.g. SAMPLE=foxf2_s2_r1}"
+SAMPLE="${SAMPLE:?set SAMPLE, e.g. SAMPLE=aging_s1_r1}"
 SEG_METHOD="${SEG_METHOD:?set SEG_METHOD regex, e.g. SEG_METHOD='^Cellpose_1_nuclei_model$'}"
 
 ROOT="/dss/dssfs03/pn52re/pn52re-dss-0001/cellseg-benchmark"

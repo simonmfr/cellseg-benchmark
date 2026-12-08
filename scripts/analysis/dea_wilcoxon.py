@@ -28,7 +28,7 @@ plt.rcParams["font.weight"] = "normal"
 
 def get_args(test_args=None):  # noqa: D103
     p = argparse.ArgumentParser(description="Run single-cell-based wilxocon DE test")
-    p.add_argument("cohort", help="Cohort name, e.g. foxf2")
+    p.add_argument("cohort", help="Cohort name, e.g. aging")
     p.add_argument(
         "seg_method", help="Segmentation method, e.g. Cellpose_1_nuclei_model"
     )
@@ -48,10 +48,10 @@ def get_args(test_args=None):  # noqa: D103
     )
     p.add_argument(
         "--condition_key",
-        default="genotype",
-        help="obs column for condition (e.g. genotype)",
+        default="condition",
+        help="obs column for condition",
     )
-    p.add_argument("--ref", default="WT", help="Reference group (default: WT)")
+    p.add_argument("--ref", default="WT_3", help="Reference group")
     p.add_argument(
         "--test_groups",
         nargs="+",
@@ -91,7 +91,9 @@ if __name__ == "__main__":
 
     logger.info("Loading integrated AnnData...")
     adata = sc.read_h5ad(method_path / "adatas" / "adata_integrated.h5ad.gz")
-    adata.obs["cell_type"] = adata.obs["cell_type_revised"].astype(str).astype("category")
+    adata.obs["cell_type"] = (
+        adata.obs["cell_type_revised"].astype(str).astype("category")
+    )
 
     if args.test_groups is None:
         groups = adata.obs[args.condition_key].dropna().unique().tolist()

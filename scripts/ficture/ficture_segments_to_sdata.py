@@ -49,7 +49,7 @@ def main():
     """Build FICTURE boundary sdatas (and transcript tables) for one sample."""
     p = argparse.ArgumentParser(description=__doc__,
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("sample", help="sample id, e.g. foxf2_s7_r1")
+    p.add_argument("sample", help="sample id, e.g. aging_s1_r1")
     p.add_argument("--base", default=_constants.BASE_PATH, help="cellseg-benchmark base path")
     p.add_argument("--data-path", required=True,
                    help="MERSCOPE output folder (transcripts to aggregate into a table)")

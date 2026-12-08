@@ -6,7 +6,7 @@ export PERL5LIB=~/perl5/lib/perl5:${PERL5LIB:-}
 # --- Args ---
 if [ "$#" -ne 2 ]; then
     echo "Usage: $0 <SAMPLE_ID> /path/to/detected_transcripts.csv"
-    echo "Example: $0 foxf2_s2_r1 /path/to/foxf2_s2_r1/detected_transcripts.csv"
+    echo "Example: $0 aging_s1_r1 /path/to/aging_s1_r1/detected_transcripts.csv"
     exit 1
 fi
 SAMPLE_ID="$1"

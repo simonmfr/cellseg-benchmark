@@ -2,17 +2,6 @@ from pathlib import Path
 
 BASE_PATH = str((Path(__file__).parents[1] / "data").resolve())
 
-# WT samples from the aging cohort used as additional controls for the htra1 cohort
-htra1_aging_controls = [
-    "aging_s1_r1",
-    "aging_s5_r1",
-    "aging_s6_r0",
-    "aging_s7_r1",
-    "aging_s7_r2",
-    "aging_s8_r2",
-    "aging_s11_r0",
-]
-
 # matched as prefixes against method names
 methods_3D = [
     "Baysor_3D",

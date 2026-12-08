@@ -90,7 +90,7 @@ rcb.logger.handlers = logger.handlers
 rcb.logger.setLevel(logging.ERROR)
 
 parser = argparse.ArgumentParser(description="Joint BANKSY clustering per cohort.")
-parser.add_argument("cohort", help="Cohort name, e.g. 'foxf2'.")
+parser.add_argument("cohort", help="Cohort name, e.g. 'aging'.")
 parser.add_argument("adata_path", help="Adata to cluster; updated in place.")
 parser.add_argument("save_folder", help="Folder for the cluster plots.")
 args = parser.parse_args()

@@ -1,6 +1,6 @@
 #!/bin/bash
 # Submit cell type annotation of all methods of one sample; Negative_Control_Rastered_5 as separate job with more resources.
-#   bash annotation_submit_sample.sh foxf2_s2_r1
+#   bash annotation_submit_sample.sh aging_s1_r1
 set -euo pipefail
 
 SAMPLE="${1:?usage: annotation_submit_sample.sh <sample>}"

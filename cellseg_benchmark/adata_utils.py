@@ -1346,8 +1346,6 @@ def plot_integration_comparison(
 def plot_pseudobulk_pca(adata_pb, args, output_dir, cell_type_colors, logger):
     """Generate and save a PCA plot of pseudobulk data.
 
-    Plotting is skipped if the output file exists.
-
     Args:
         adata_pb (AnnData): Pseudobulk AnnData object.
         args (Namespace): Arguments containing `subset_key` and `seg_method`.
@@ -1359,10 +1357,6 @@ def plot_pseudobulk_pca(adata_pb, args, output_dir, cell_type_colors, logger):
         None
     """
     output_file = output_dir / "pseudobulk_pca.png"
-    if output_file.exists():
-        logger.info(f"Skipping PCA plot, file already exists: {output_file}")
-        return
-
     logger.info("Plotting covariates on PCA...")
     adata = adata_pb.copy()
 

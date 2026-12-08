@@ -43,8 +43,6 @@ samples = [
     for name, meta in sample_metadata_file.items()
     if meta.get("cohort") == args.cohort and name not in excluded_samples
 ]
-if args.cohort == "htra1":
-    samples += _constants.htra1_aging_controls
 
 adata_list = []
 for name in samples:

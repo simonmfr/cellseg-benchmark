@@ -11,7 +11,6 @@ import anndata as ad
 import anndata2ri
 import matplotlib.font_manager as fm
 import matplotlib.pyplot as plt
-import numpy as np
 import pandas as pd
 import rpy2.rinterface_lib.callbacks as rcb
 import rpy2.robjects as ro
@@ -28,7 +27,7 @@ from cellseg_benchmark.dea_utils import (
     add_ensembl_id,
     add_group_sample_counts,
     prepare_adata_for_rpy2,
-    pseudobulk_aggregate_and_filter,
+    pseudobulk,
     safe_sheet,
 )
 
@@ -42,7 +41,7 @@ warnings.filterwarnings("ignore", message=".*Observation names are not unique*")
 
 def get_args(test_args=None):  # noqa: D103
     p = argparse.ArgumentParser(description="DREAM pseudobulk-based DEA")
-    p.add_argument("cohort", help="Cohort name, e.g. foxf2")
+    p.add_argument("cohort", help="Cohort name, e.g. aging")
     p.add_argument(
         "seg_method", help="Segmentation method, e.g. Cellpose_1_nuclei_model"
     )
@@ -62,15 +61,15 @@ def get_args(test_args=None):  # noqa: D103
     )
     p.add_argument(
         "--condition_key",
-        default="genotype",
-        help="obs column for condition (e.g. genotype)",
+        default="condition",
+        help="obs column for condition",
     )
     p.add_argument(
         "--batch_key",
         default="slide",
         help="optional batch key for inclusion as covariate (default: slide)",
     )
-    p.add_argument("--ref", default="WT", help="Reference group (default: WT)")
+    p.add_argument("--ref", default="WT_3", help="Reference group")
     p.add_argument(
         "--test_groups",
         nargs="+",
@@ -79,15 +78,12 @@ def get_args(test_args=None):  # noqa: D103
     )
 
     p.add_argument(
-        "--threads", default=4, help="number of threads for DREAM parallelization"
+        "--threads",
+        type=int,
+        default=4,
+        help="number of threads for DREAM parallelization",
     )
     p.add_argument("--min_cells", type=int, default=15, help="Minimum cells per donor")
-    p.add_argument(
-        "--replicates_per_patient",
-        type=int,
-        default=1,
-        help="Number of pseudoreplicates per donor",
-    )
     p.add_argument(
         "--overwrite",
         type=lambda x: str(x).lower() in ["true", "1", "yes"],
@@ -124,7 +120,6 @@ if __name__ == "__main__":
 
     conv = ro.default_converter + ro.pandas2ri.converter + anndata2ri.converter
     ro.r["source"](str(importlib.resources.files(csb) / "dea_utils.r"))
-    edgeR_loop = ro.globalenv["edgeR_loop"]
 
     base_path = pathlib.Path(BASE_PATH)
     method_path = base_path / "analysis" / args.cohort / args.seg_method
@@ -133,7 +128,9 @@ if __name__ == "__main__":
 
     logger.info("Loading integrated AnnData...")
     adata = sc.read_h5ad(method_path / "adatas" / "adata_integrated.h5ad.gz")
-    adata.obs["cell_type"] = adata.obs["cell_type_revised"].astype(str).astype("category")
+    adata.obs["cell_type"] = (
+        adata.obs["cell_type_revised"].astype(str).astype("category")
+    )
 
     # Clean up group names for R conversion
     adata.obs[args.subset_key] = [
@@ -168,79 +165,25 @@ if __name__ == "__main__":
         samples = df[args.sample_key].unique()
         logger.info(f"{cond}: {len(samples)} samples → {', '.join(samples)}")
 
-    adata.obs["n_cells_sum"] = adata.obs.groupby(
-        [args.subset_key, args.sample_key], observed=True
-    )[args.sample_key].transform("count")
-    adata.obs["volume_mean"] = adata.obs.groupby(
-        [args.subset_key, args.sample_key], observed=True
-    )["volume_final"].transform("mean")
-    adata.obs["volume_sum"] = adata.obs.groupby(
-        [args.subset_key, args.sample_key], observed=True
-    )["volume_final"].transform("sum")
-
-    adata.X = adata.layers["counts"].copy()
-    assert np.issubdtype(adata.X.dtype, np.integer)
-
-    obs_to_keep = [
-        args.condition_key,
-        args.subset_key,
-        args.sample_key,
-        "n_cells_sum",
-        "volume_mean",
-        "volume_sum",
-    ]
-    if args.batch_key and args.batch_key in adata.obs.columns:
-        obs_to_keep.append(args.batch_key)
+    obs_keys = [args.condition_key]
+    if args.batch_key in adata.obs.columns:
+        obs_keys.append(args.batch_key)
     else:
         logger.warning(
-            f"Batch column '{args.batch_key}' was not found in adata.obs "
-            "or is invalid. Continuing **without** a batch covariate."
+            f"Batch column '{args.batch_key}' not in adata.obs, continuing without batch covariate."
         )
         args.batch_key = None
 
     logger.info("Run pseudobulking...")
-    total = len(groups_to_process)
-    logger.info(f"Processing {groups_to_process[0]} ({1}/{total})")
-    adata_pb = pseudobulk_aggregate_and_filter(
-        adata,
-        subset_value=groups_to_process[0],
-        sample_key=args.sample_key,
-        subset_key=args.subset_key,
-        obs_to_keep=obs_to_keep,
-        min_cells=args.min_cells,
-        replicates_per_patient=args.replicates_per_patient,
-        logger=logger,
+    adata_pb = pseudobulk(
+        adata[adata.obs[args.subset_key].isin(groups_to_process)],
+        [args.subset_key, args.sample_key],
+        obs_keys,
+        args.min_cells,
     )
-    for i, group in enumerate(groups_to_process[1:], 2):
-        logger.info(f"Processing {group} ({i}/{total})")
-        adata_pb_i = pseudobulk_aggregate_and_filter(
-            adata,
-            subset_value=group,
-            sample_key=args.sample_key,
-            subset_key=args.subset_key,
-            obs_to_keep=obs_to_keep,
-            min_cells=args.min_cells,
-            replicates_per_patient=args.replicates_per_patient,
-            logger=logger,
-        )
-        adata_pb = ad.concat(
-            [adata_pb, adata_pb_i], join="outer", label=None, index_unique=None
-        )
-    adata_pb.obs_names_make_unique()
-
-    # Add whole brain: pseudobulk per sample across all groups
-    adata_pb_i = pseudobulk_aggregate_and_filter(
-        adata,
-        subset_value=None,
-        sample_key=args.sample_key,
-        subset_key=args.subset_key,
-        obs_to_keep=obs_to_keep,
-        min_cells=args.min_cells,
-        replicates_per_patient=args.replicates_per_patient,
-        logger=logger,
-    )
-    adata_pb_i.obs[args.subset_key] = "all"
-    adata_pb = ad.concat([adata_pb, adata_pb_i])
+    adata_all = pseudobulk(adata, [args.sample_key], obs_keys, args.min_cells)
+    adata_all.obs[args.subset_key] = "all"
+    adata_pb = ad.concat([adata_pb, adata_all])
     del adata
 
     plot_pseudobulk_pca(adata_pb, args, output_dir, cell_type_colors, logger)
