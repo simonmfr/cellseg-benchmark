@@ -7,7 +7,8 @@ parser.add_argument("cohort", help="Cohort name, e.g., 'aging'")
 parser.add_argument("--linux_cluster", action="store_true", help="Adapt sbatch call for linux cluster.")
 
 args = parser.parse_args()
-BASE_PATH = (pathlib.Path(__file__).parents[2] / "data").resolve()
+REPO = pathlib.Path(__file__).resolve().parents[2]
+BASE_PATH = (REPO / "data").resolve()
 if args.linux_cluster:
     SBATCH_DIR = BASE_PATH / "misc/sbatches/sbatch_vascular_subtyping_linux"
 else:
@@ -115,5 +116,5 @@ python /dss/dssfs03/pn52re/pn52re-dss-0001/Git/cellseg-benchmark/scripts/seg_pos
 set -eu
 
 mamba activate seg_postprocessing
-python /dss/dsshome1/0C/ra98gaq/git/cellseg-benchmark-main/scripts/seg_postprocessing/vascular_subtyping.py {args.cohort} {seg_method}
+python {REPO}/scripts/seg_postprocessing/vascular_subtyping.py {args.cohort} {seg_method}
 """)

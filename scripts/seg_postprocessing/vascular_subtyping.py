@@ -106,17 +106,14 @@ def main():
     del adata
 
     logger.info("Filter out contaminated cells...")
-    top100 = pd.read_csv(
-        args.base_path
-        / "misc/scRNAseq_ref_ABCAtlas_Yao2023Nature/marker_genes_df/20260927_cell_type_markers_top100.csv"
-    )
-    vascular_genes = set(top100[vascular_types].stack())
+    ref = args.base_path / "misc/scRNAseq_ref_ABCAtlas_Yao2023Nature"
+    top100 = pd.read_csv(ref / "marker_genes_df/20260927_cell_type_markers_top100.csv")
+    mecr = pd.read_csv(ref / "positive_markers/positive_markers_all.csv", index_col=0)
     contamination_markers = {
-        ct: [g for g in top100[ct] if g in sub.var_names and g not in vascular_genes][
-            :5
-        ]
-        for ct in top100.columns.difference(vascular_types)
+        ct: [g for g in mecr[ct].dropna() if g in sub.var_names]
+        for ct in mecr.columns.difference(vascular_types)
     }
+    contamination_markers = {k: v for k, v in contamination_markers.items() if v}
     logger.info(f"Contamination markers: {contamination_markers}")
     sub = cell_annotation_utils.flag_contamination(
         sub,

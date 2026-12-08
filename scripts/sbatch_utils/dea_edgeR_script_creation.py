@@ -2,7 +2,8 @@
 import pathlib
 import sys
 
-BASE_PATH = (pathlib.Path(__file__).parents[2] / "data").resolve()
+REPO = pathlib.Path(__file__).resolve().parents[2]
+BASE_PATH = (REPO / "data").resolve()
 SBATCH_DIR = BASE_PATH / "misc/sbatches/sbatch_dea_edgeR"
 extra = " ".join(sys.argv[1:])
 tag = "".join("_" + a.lstrip("-") for a in sys.argv[1:])
@@ -82,7 +83,7 @@ for seg_method in methods:
 #SBATCH --container-image="{BASE_PATH}/misc/enroot_images/testing/analysis.sqsh"
 
 set -eu
-cd /dss/dsshome1/0C/ra98gaq/git/cellseg-benchmark-main
+cd {REPO}
 mamba activate analysis
 
 python scripts/analysis/dea_edgeR.py aging {seg_method} {extra}
