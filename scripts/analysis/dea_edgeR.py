@@ -126,7 +126,7 @@ subset_name = args.subset_key.replace("_", "")
 for (method, test), d in df.groupby(["method", "test"]):
     name = f"{args.cohort}-by-{subset_name}_pseudobulk_{method}_{test}.xlsx"
     used = set()
-    with pd.ExcelWriter(output_dir / name, engine="xlsxwriter") as writer:
+    with pd.ExcelWriter(output_dir / name) as writer:
         for group in sorted(d["subset"].unique(), key=lambda x: (x != "all", x)):
             d[d["subset"] == group].dropna(axis=1, how="all").sort_values(
                 "PValue"

@@ -246,7 +246,7 @@ if __name__ == "__main__":
             logger.info(f"  Exists, skip: {xlsx}")
             continue
         used = set()
-        with pd.ExcelWriter(xlsx, engine="xlsxwriter") as writer:
+        with pd.ExcelWriter(xlsx) as writer:
             for gid, g in df_mt.groupby("subset", sort=True):
                 g.sort_values("PValue").to_excel(
                     writer, sheet_name=safe_sheet(gid, used), index=False
