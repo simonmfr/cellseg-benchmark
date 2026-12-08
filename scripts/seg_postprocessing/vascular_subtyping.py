@@ -119,6 +119,7 @@ def main():
         ct: [g for g in top100[ct] if g in clean][:5]
         for ct in top100.columns.difference(vascular_types)
     }
+    contamination_markers = {k: v for k, v in contamination_markers.items() if len(v) >= 3}
     logger.info(f"Contamination markers: {contamination_markers}")
     sub = cell_annotation_utils.flag_contamination(
         sub,
