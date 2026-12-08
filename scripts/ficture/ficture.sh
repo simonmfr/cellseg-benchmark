@@ -107,7 +107,7 @@ if [ ! -f "$GLOBAL_CMAP" ]; then
   mv -n "${GLOBAL_CMAP%.rgb.tsv}.tmp.$$.rgb.tsv" "$GLOBAL_CMAP"
 fi
 cp "$GLOBAL_CMAP" "$cmap_path"
-ficture plot_base --input "${fit_prefix}.fit_result.tsv.gz" \
+[ -n "$Z" ] || ficture plot_base --input "${fit_prefix}.fit_result.tsv.gz" \
     --output "${figure_path}/model.coarse" --fill_range $((train_width/2+1)) \
     --color_table "$cmap_path" --plot_um_per_pixel 1 --plot_discretized
 
@@ -152,7 +152,7 @@ fi
 # --- Step 10: differential expression (de_bulk) ---
 echo "Step 10: de_bulk"
 de_in="${fit_prefix}.posterior.count.tsv.gz"
-if [ -f "$de_in" ]; then
+if [ -f "$de_in" ] && [ -z "$Z" ]; then
     ficture de_bulk --input "$de_in" --output "${RUN_ROOT}/${prefix_decode}.bulk_chisq.tsv" \
         --min_ct_per_feature $min_ct_per_feature --max_pval_output 1e-3 --min_fold_output 1.5 --thread $thread
 else
@@ -161,7 +161,7 @@ fi
 
 # --- Step 11: factor report + pixel plots ---
 echo "Step 11: factor_report + pixel plots"
-if [ -f "${fit_prefix}.posterior.count.tsv.gz" ]; then
+if [ -f "${fit_prefix}.posterior.count.tsv.gz" ] && [ -z "$Z" ]; then
     cp "${fit_prefix}.posterior.count.tsv.gz" "${RUN_ROOT}/${prefix_decode}.posterior.count.tsv.gz"
     ficture factor_report --path "$RUN_ROOT" --pref "$prefix_decode" --color_table "$cmap_path"
 else
@@ -172,7 +172,7 @@ pixel_png="${figure_path}/${prefix_decode}.pixel.png"
 if [ -f "$pixel_sorted" ]; then
     ficture plot_pixel_full --input "$pixel_sorted" --color_table "$cmap_path" \
         --output "$pixel_png" --plot_um_per_pixel 0.5 --full
-    ficture plot_pixel_single --input "$pixel_sorted" --output "$pixel_png" \
+    [ -n "$Z" ] || ficture plot_pixel_single --input "$pixel_sorted" --output "$pixel_png" \
         --plot_um_per_pixel 0.5 --full --all
 else
     echo "WARNING: pixel plot input not found: $pixel_sorted"
@@ -185,4 +185,6 @@ rm -f "${fit_prefix}.model_matrix.tsv.gz" "${RUN_ROOT}/${prefix_decode}.posterio
 [ -s "$pixel_sorted" ] && [ -s "${pixel_sorted}.tbi" ] && rm -f "$pixel_in"
 rm -rf "$path"
 
+# per-z runs: keep only the pixel decode, factor names and overview plot
+[ -n "$Z" ] && find "$RUN_ROOT" -type f ! -name "decode.pixel.sorted.tsv.gz*" ! -name "model.posterior.count.tsv.gz" ! -name "decode.pixel*.png" -delete
 echo "Done $(date)"
