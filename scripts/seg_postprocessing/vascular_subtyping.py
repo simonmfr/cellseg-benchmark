@@ -108,12 +108,17 @@ def main():
     logger.info("Filter out contaminated cells...")
     ref = args.base_path / "misc/scRNAseq_ref_ABCAtlas_Yao2023Nature"
     top100 = pd.read_csv(ref / "marker_genes_df/20260927_cell_type_markers_top100.csv")
-    mecr = pd.read_csv(ref / "positive_markers/positive_markers_all.csv", index_col=0)
+    abc = sc.read_h5ad(ref / "anndata-objects/20250205_merged_v3_vascular_subset.h5ad.gz")
+    candidates = sorted(set(top100.stack()) & set(sub.var_names) & set(abc.var_names))
+    abc = abc[abc.obs["cell_type_dea"].isin(vascular_types), candidates].copy()
+    frac = sc.get.aggregate(abc, by="cell_type_dea", func="count_nonzero").to_df(layer="count_nonzero")
+    frac = frac.div(abc.obs["cell_type_dea"].value_counts(), axis=0).max()
+    del abc
+    clean = frac.index[frac < 0.1].difference(set(top100[vascular_types].stack()))
     contamination_markers = {
-        ct: [g for g in mecr[ct].dropna() if g in sub.var_names]
-        for ct in mecr.columns.difference(vascular_types)
+        ct: [g for g in top100[ct] if g in clean][:5]
+        for ct in top100.columns.difference(vascular_types)
     }
-    contamination_markers = {k: v for k, v in contamination_markers.items() if v}
     logger.info(f"Contamination markers: {contamination_markers}")
     sub = cell_annotation_utils.flag_contamination(
         sub,
