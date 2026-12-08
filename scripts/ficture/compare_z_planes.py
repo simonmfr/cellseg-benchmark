@@ -48,11 +48,13 @@ t["cell_type"], t["z_type"], t["same"] = t.full.map(names), t.z.map(names), t.fu
 
 agreement = t.pivot_table(index="cell_type", columns="global_z", values="same", aggfunc="mean")
 agreement["all_planes"] = t.groupby("cell_type").same.mean()
+agreement["mapped_only"] = t[t.z >= 0].groupby("cell_type").same.mean()
 agreement["n"] = t.cell_type.value_counts()
-agreement.loc["all"] = [*t.groupby("global_z").same.mean(), t.same.mean(), len(t)]
+agreement.loc["all"] = [*t.groupby("global_z").same.mean(), t.same.mean(), t[t.z >= 0].same.mean(), len(t)]
 composition = pd.concat({"full": t.cell_type.value_counts(normalize=True),
                          **{f"z{z}": g.z_type.value_counts(normalize=True) for z, g in t.groupby("global_z")}}, axis=1)
 pd.set_option("display.width", 200)
+pd.set_option("display.max_columns", 20)
 print(agreement.sort_values("n", ascending=False).round(3), composition.round(4), sep="\n\n")
 agreement.to_csv(res / "ficture_z_vs_full_agreement.csv")
 composition.to_csv(res / "ficture_z_vs_full_composition.csv")

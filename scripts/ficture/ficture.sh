@@ -46,6 +46,8 @@ mu_scale=1
 key="Count"
 major_axis="X"
 min_ct_per_feature=20
+min_ct_dge=50; min_ct_anchor=20
+[ -n "$Z" ] && { min_ct_dge=7; min_ct_anchor=3; }  # one plane has ~1/7 of the transcripts
 
 BASE_OUT="${BASE_PATH}/samples"
 RUN_ROOT="${BASE_OUT}/${SAMPLE_ID}/results/Ficture${Z:+_z$Z}/output"
@@ -84,7 +86,7 @@ batched_gz="${batched}.gz"
 echo "Step 4: make_dge"
 hexagon="${path}/hexagon.d_${train_width}.tsv"
 ficture make_dge --key "$key" --count_header "$key" --input "$matrix_gz" --output "$hexagon" \
-    --hex_width $train_width --n_move 2 --min_ct_per_unit 50 --mu_scale $mu_scale \
+    --hex_width $train_width --n_move 2 --min_ct_per_unit $min_ct_dge --mu_scale $mu_scale \
     --precision 2 --major_axis "$major_axis"
 sort_gzip "$hexagon" -k1,1n
 hexagon_gz="${hexagon}.gz"
@@ -117,7 +119,7 @@ anchor_res=4
 transform_prefix="${RUN_ROOT}/transform"
 ficture transform --input "$matrix_gz" --output_pref "$transform_prefix" --model "$model_matrix" \
     --key "$key" --major_axis "$major_axis" --hex_width $train_width --n_move $((train_width/anchor_res)) \
-    --min_ct_per_unit 20 --mu_scale $mu_scale --thread $thread --precision 2
+    --min_ct_per_unit $min_ct_anchor --mu_scale $mu_scale --thread $thread --precision 2
 
 # --- Step 8: pixel-level decoding (slda_decode) ---
 echo "Step 8: slda_decode"
