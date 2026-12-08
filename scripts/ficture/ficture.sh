@@ -38,7 +38,7 @@ FORMAT_VIZGEN_SCRIPT="${FORMAT_VIZGEN_SCRIPT:-${SCRIPT_DIR}/format_vizgen.py}"
 
 BASE_PATH="$(realpath -m "${SCRIPT_DIR}/../../data")"
 RESOURCES_DIR="${BASE_PATH}/misc"
-AGGREGATED_COUNTS="${RESOURCES_DIR}/scRNAseq_ref_ABCAtlas_Yao2023Nature/pseudobulk_celltype_dea_for_ficture.norm.tsv.gz"
+AGGREGATED_COUNTS="${RESOURCES_DIR}/scRNAseq_ref_ABCAtlas_Yao2023Nature/pseudobulk_celltype_for_ficture.norm.tsv.gz"  # same reference as the full runs
 
 train_width=6
 thread=32
