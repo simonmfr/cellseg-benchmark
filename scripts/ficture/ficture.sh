@@ -11,7 +11,7 @@ if [ "$#" -lt 2 ] || [ "$#" -gt 3 ]; then
 fi
 SAMPLE_ID="$1"
 DETECTED_TRANSCRIPTS="$2"
-Z="${3:-}"  # optional: run on this global_z plane only, output to results/Ficture_z<Z>
+Z="${3:-}"  # optional: one global_z plane, or "sub" = every 7th transcript (control); output to results/Ficture_z<Z>
 [ -f "$DETECTED_TRANSCRIPTS" ] || { echo "ERROR: input not found: $DETECTED_TRANSCRIPTS"; exit 1; }
 
 # --- Helper: sort a file, gzip to <file>.gz, drop the original ---
@@ -64,7 +64,7 @@ coor="${path}/coordinate_minmax.tsv"
 # --- Step 1: filter out Mbp transcripts (and other z planes) ---
 echo "Step 1: filter Mbp${Z:+, z=$Z}"
 filtered_csv="${path}/detected_transcripts_filtered.csv"
-grep -v "Mbp" "$DETECTED_TRANSCRIPTS" | awk -F, -v z="$Z" 'NR==1{for(i=1;i<=NF;i++) if($i=="global_z") c=i; print; next} z=="" || $c==z' > "$filtered_csv"
+grep -v "Mbp" "$DETECTED_TRANSCRIPTS" | awk -F, -v z="$Z" 'NR==1{for(i=1;i<=NF;i++) if($i=="global_z") c=i; print; next} z=="" || (z=="sub" ? (NR-2)%7==0 : $c==z)' > "$filtered_csv"
 echo "Transcripts: $(($(wc -l < "$filtered_csv") - 1))"
 
 # --- Step 2: format with format_vizgen.py ---

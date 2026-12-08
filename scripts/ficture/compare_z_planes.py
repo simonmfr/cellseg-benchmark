@@ -1,7 +1,9 @@
 #!/usr/bin/env python
 """Per-z-plane FICTURE runs vs the full run: same top factor per transcript, by full-run cell type.
 
-Usage: compare_z_planes.py <sample>. Writes results/ficture_z_vs_full_{agreement,composition}.csv.
+Control: Ficture_zsub, every 7th transcript regardless of z (same density as one plane).
+Agreement is reported per factor cell type and per FICTURE F1 category (true_cluster, unscored dropped).
+Usage: compare_z_planes.py <sample>. Writes results/ficture_z_vs_full_{agreement,agreement_scored,composition}.csv.
 """
 import pathlib
 import sys
@@ -20,7 +22,9 @@ base = pathlib.Path(__file__).resolve().parents[2] / "data"
 res = base / "samples" / sample / "results"
 path = yaml.safe_load(open(base / "misc/sample_metadata.yaml"))[sample]["path"]
 t = pd.read_csv(f"{path}/detected_transcripts.csv", usecols=["global_x", "global_y", "global_z", "gene"])
-t = t[(t.gene != "Mbp") & ~t.gene.str.contains("Blank", case=False)].drop(columns="gene")
+t = t[t.gene != "Mbp"].reset_index(drop=True)
+t["plane"] = np.where(t.index % 7 == 0, "sub", "")  # same rows as the awk filter in ficture.sh
+t = t[~t.gene.str.contains("Blank", case=False)].drop(columns="gene")
 t["global_z"] = t.global_z.astype(int)
 xy = t[["global_x", "global_y"]].to_numpy()
 
@@ -36,25 +40,40 @@ def top_factor(run, xy):
 
 
 t["full"] = top_factor("Ficture", xy)
-t["z"] = -1
-for z in sorted(t.global_z.unique()):
-    m = (t.global_z == z).to_numpy()
-    t.loc[m, "z"] = top_factor(f"Ficture_z{z}", xy[m])
+sub = (t.plane == "sub").to_numpy()
+t = pd.concat([t.assign(plane=t.global_z.astype(str), z=-1), t[sub].assign(z=top_factor("Ficture_zsub", xy[sub]))], ignore_index=True)
+for z in range(7):
+    m = (t.plane == str(z)).to_numpy()
+    t.loc[m, "z"] = top_factor(f"Ficture_z{z}", t.loc[m, ["global_x", "global_y"]].to_numpy())
     print(f"z{z} done", flush=True)
 
+legacy = c.ficture_factor_to_celltype
 ren = {"Neurons-Dopa-Gaba": "Neurons-Dopa", "Neurons-Immature": "Neurons-Granule-Immature"}
-names = {int(k): ren.get(v, v) for k, v in c.ficture_factor_to_celltype.items()} | {-1: "unmapped"}
+names = {int(k): ren.get(v, v) for k, v in legacy.items()} | {-1: "unmapped"}
+scored = {int(k): c.true_cluster.get(v) for k, v in legacy.items()}
 t["cell_type"], t["z_type"], t["same"] = t.full.map(names), t.z.map(names), t.full == t.z
+t["scored"], t["z_scored"] = t.full.map(scored), t.z.map(scored)
+t["same_scored"] = t.scored == t.z_scored
 
-agreement = t.pivot_table(index="cell_type", columns="global_z", values="same", aggfunc="mean")
-agreement["all_planes"] = t.groupby("cell_type").same.mean()
-agreement["mapped_only"] = t[t.z >= 0].groupby("cell_type").same.mean()
-agreement["n"] = t.cell_type.value_counts()
-agreement.loc["all"] = [*t.groupby("global_z").same.mean(), t.same.mean(), t[t.z >= 0].same.mean(), len(t)]
-composition = pd.concat({"full": t.cell_type.value_counts(normalize=True),
-                         **{f"z{z}": g.z_type.value_counts(normalize=True) for z, g in t.groupby("global_z")}}, axis=1)
-pd.set_option("display.width", 200)
+
+def table(d, row, same):
+    a = d.pivot_table(index=row, columns="plane", values=same, aggfunc="mean")
+    a.loc["all"] = d.groupby("plane")[same].mean()
+    planes = d[d.plane != "sub"]
+    a["all_planes"] = planes.groupby(row)[same].mean()
+    a.loc["all", "all_planes"] = planes[same].mean()
+    a["n"] = planes[row].value_counts()
+    a.loc["all", "n"] = len(planes)
+    return a[[*map(str, range(7)), "all_planes", "sub", "n"]].sort_values("n", ascending=False)
+
+
+agreement = table(t, "cell_type", "same")
+agreement_scored = table(t[t.scored.notna()], "scored", "same_scored")
+composition = pd.concat({"full": t[t.plane != "sub"].cell_type.value_counts(normalize=True),
+                         **{p: g.z_type.value_counts(normalize=True) for p, g in t.groupby("plane")}}, axis=1)
+pd.set_option("display.width", 220)
 pd.set_option("display.max_columns", 20)
-print(agreement.sort_values("n", ascending=False).round(3), composition.round(4), sep="\n\n")
+print(agreement.round(3), agreement_scored.round(3), composition.round(4), sep="\n\n")
 agreement.to_csv(res / "ficture_z_vs_full_agreement.csv")
+agreement_scored.to_csv(res / "ficture_z_vs_full_agreement_scored.csv")
 composition.to_csv(res / "ficture_z_vs_full_composition.csv")

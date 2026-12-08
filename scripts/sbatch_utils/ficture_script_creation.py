@@ -7,7 +7,7 @@ parser = argparse.ArgumentParser(description="Generate sbatch scripts for FICTUR
 parser.add_argument(
     "cohort", help="Cohort name (filters samples by metadata key prefix)."
 )
-parser.add_argument("--per_z", action="store_true", help="One run per z plane (0-6).")
+parser.add_argument("--per_z", action="store_true", help="One run per z plane (0-6), plus every 7th transcript as control (sub).")
 args = parser.parse_args()
 BASE_PATH = (pathlib.Path(__file__).parents[2] / "data").resolve()
 runtime = "08:00:00" if args.cohort in ("VizgenMouseBrain", "ABCAtlas") else "04:00:00"
@@ -21,7 +21,7 @@ count = 0
 for key, value in samples.items():
     if not key.startswith(args.cohort):
         continue
-    for z in range(7) if args.per_z else [""]:
+    for z in [*range(7), "sub"] if args.per_z else [""]:
         name = f"{key}_z{z}" if args.per_z else key
         count += 1
         (SBATCH_DIR / f"{name}.sbatch").write_text(f"""#!/bin/bash
