@@ -1,8 +1,11 @@
 #!/usr/bin/env python
 import pathlib
+import sys
 
 BASE_PATH = (pathlib.Path(__file__).parents[2] / "data").resolve()
 SBATCH_DIR = BASE_PATH / "misc/sbatches/sbatch_dea_edgeR"
+extra = " ".join(sys.argv[1:])
+tag = "".join("_" + a.lstrip("-") for a in sys.argv[1:])
 
 methods = [
     "Baysor_2D_Cellpose_1_DAPI_PolyT_0.2",
@@ -65,7 +68,7 @@ for seg_method in methods:
     else:
         time_limit, memory = "02:00:00", "25G"
 
-    job_name = f"dea_edgeR_aging_{seg_method}"
+    job_name = f"dea_edgeR_aging_{seg_method}{tag}"
     sbatch_file = SBATCH_DIR / f"{job_name}.sbatch"
 
     with open(sbatch_file, "w") as f:
@@ -79,8 +82,8 @@ for seg_method in methods:
 #SBATCH --container-image="{BASE_PATH}/misc/enroot_images/testing/analysis.sqsh"
 
 set -eu
-cd $HOME/gitrepos/cellseg-benchmark
+cd /dss/dsshome1/0C/ra98gaq/git/cellseg-benchmark-main
 mamba activate analysis
 
-python scripts/analysis/dea_edgeR.py aging {seg_method}
+python scripts/analysis/dea_edgeR.py aging {seg_method} {extra}
 """)

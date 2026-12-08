@@ -35,6 +35,10 @@ p.add_argument("--ref", default="WT_3")
 p.add_argument("--batch_key", default="slide")
 p.add_argument("--edger_methods", nargs="+", default=["LRT"], choices=["LRT", "QL"])
 p.add_argument("--min_cells", type=int, default=15)
+p.add_argument(
+    "--vascular_col", choices=["cell_type_vascular", "cell_type_incl_zonation"]
+)
+p.add_argument("--keep_contaminated", action="store_true")
 args = p.parse_args()
 
 logging.basicConfig(
@@ -47,12 +51,26 @@ rcb.consolewrite_print = rcb.consolewrite_warnerror = lambda x: logger.info(
 ro.r["source"](str(importlib.resources.files(csb) / "dea_utils.r"))
 
 method_path = pathlib.Path(BASE_PATH) / "analysis" / args.cohort / args.seg_method
-output_dir = method_path / "dea"
+output_dir = method_path / "dea" / (args.vascular_col or "")
+if args.keep_contaminated:
+    output_dir = output_dir.with_name(output_dir.name + "_with_contaminated")
 output_dir.mkdir(parents=True, exist_ok=True)
 
 logger.info("Loading integrated AnnData...")
 adata = sc.read_h5ad(method_path / "adatas" / "adata_integrated.h5ad.gz")
-adata.obs["cell_type"] = adata.obs["cell_type_revised"].astype(str)
+cell_type = adata.obs["cell_type_revised"].astype(str)
+if args.vascular_col:
+    vascular = ad.read_h5ad(
+        method_path / "adatas" / "adata_vascular_subset.h5ad.gz", backed="r"
+    ).obs[args.vascular_col]
+    contaminated = cell_type.isin(
+        ["ECs", "SMCs", "Pericytes", "VLMCs", "BAMs"]
+    ) & ~cell_type.index.isin(vascular.index)
+    cell_type.update(vascular.astype(str))
+    logger.info(f"Contaminated vascular cells: {contaminated.sum()}")
+adata.obs["cell_type"] = cell_type
+if args.vascular_col and not args.keep_contaminated:
+    adata = adata[~contaminated.to_numpy()].copy()
 adata.obs[args.subset_key] = (
     adata.obs[args.subset_key]
     .astype(str)

@@ -1033,13 +1033,6 @@ selected_EC_subtypes = {
     "vECs": ["Nr2f2", "Slc38a5"],
 }
 
-contamination_markers = {
-    "Immune": ["Ptprc", "Ctss", "Tmem119", "Cd68", "Ncam1"],
-    "Neuronal": ["Rbfox3", "Gad1", "Meg3", "Slc17a7", "Ncam1"],
-    "Astrocytes": ["Gfap", "Aqp4", "S100b", "Ptprz1", "Mfge8"],
-    "Oligodendrocytes": ["Mag", "Cnp", "Mog", "Olig2", "Cldn11"],
-}
-
 gwas_hits = {
     "SVS": [
         "Prdm16",

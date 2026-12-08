@@ -106,9 +106,21 @@ def main():
     del adata
 
     logger.info("Filter out contaminated cells...")
+    top100 = pd.read_csv(
+        args.base_path
+        / "misc/scRNAseq_ref_ABCAtlas_Yao2023Nature/marker_genes_df/20260927_cell_type_markers_top100.csv"
+    )
+    vascular_genes = set(top100[vascular_types].stack())
+    contamination_markers = {
+        ct: [g for g in top100[ct] if g in sub.var_names and g not in vascular_genes][
+            :5
+        ]
+        for ct in top100.columns.difference(vascular_types)
+    }
+    logger.info(f"Contamination markers: {contamination_markers}")
     sub = cell_annotation_utils.flag_contamination(
         sub,
-        _markers.contamination_markers,
+        contamination_markers,
         layer="volume_log1p_norm",
         absolute_min=1,
         z_threshold=2,
@@ -119,9 +131,17 @@ def main():
         sub,
         "X_umap_harmony_20_50",
         [cell_type_col, "contaminated"]
-        + [f"contaminated_{k}" for k in _markers.contamination_markers],
+        + [f"contaminated_{k}" for k in contamination_markers],
         plot_path / "vascular_contamination_umap.png",
         ncols=6,
+    )
+    logger.info(
+        "Contaminated cells per cell type and condition:\n%s",
+        pd.crosstab(
+            [sub.obs[cell_type_col], sub.obs["contaminated"]],
+            sub.obs[args.condition_col],
+            margins=True,
+        ),
     )
     sub = sub[~sub.obs["contaminated"]].copy()
 
@@ -160,10 +180,6 @@ def main():
     )
 
     logger.info("Gate non-EC rescue by pan-EC score...")
-    top100 = pd.read_csv(
-        args.base_path
-        / "misc/scRNAseq_ref_ABCAtlas_Yao2023Nature/marker_genes_df/20260927_cell_type_markers_top100.csv"
-    )
     pan_ec = [g for g in top100["ECs"] if g in sub.var_names][:10]
     sub = cell_annotation_utils.score_cell_types(
         sub, {"panEC": pan_ec}, top_n_genes=10, layer="volume_log1p_norm"

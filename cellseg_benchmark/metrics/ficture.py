@@ -60,10 +60,6 @@ def compute_ficture_f1(
         f1_micro_vascular, f1_macro_vascular (micro = pooled counts, macro = mean of
         per-type f1; vascular = ECs/Pericytes/SMCs/VLMCs).
     """
-    if any(method.startswith(p) for p in _constants.methods_3D):
-        logger.info(f"[{method}] 3D method; skipping FICTURE F1.")
-        return None
-
     obs = adata.obs[[sample_col, celltype_col]].copy()
     # obs ids are the boundary cell_id (first 10 chars) plus an AnnData suffix
     obs.index = obs.index.astype(str)
@@ -199,9 +195,23 @@ def _labelled_transcripts(sample, celltypes, method, base_path):
     boundaries["cell"] = pd.Index(ids).astype(str)
 
     # Observed label: segmentation cell type of the polygon each transcript lies in -> canonical.
-    transcripts = su.assign_points_to_polygons(
-        transcripts, boundaries, polygon_id_col="cell", output_col="cell"
-    )
+    # 3D methods have one polygon per z plane: match transcripts to polygons of their own plane.
+    if any(method.startswith(p) for p in _constants.methods_3D):
+        z_col = next((c for c in ("ZIndex", "layer") if c in boundaries.columns), None)
+        if z_col is None:
+            raise ValueError(f"[{sample}/{method}] 3D boundaries have no ZIndex or layer column")
+        points = sd.read_zarr(pathlib.Path(base_path) / "samples" / sample / "sdata_z3.zarr", selection=("points",))
+        transcripts["z"] = points[f"{sample}_transcripts"]["z"].compute().to_numpy()
+        del points
+        plane = boundaries[z_col].astype(float)
+        transcripts = pd.concat([
+            su.assign_points_to_polygons(t, boundaries[plane == z], polygon_id_col="cell", output_col="cell")
+            for z, t in transcripts.groupby("z")
+        ])
+    else:
+        transcripts = su.assign_points_to_polygons(
+            transcripts, boundaries, polygon_id_col="cell", output_col="cell"
+        )
     del boundaries
     if not np.intersect1d(
         transcripts["cell"].dropna().unique(), celltypes.index.to_numpy()

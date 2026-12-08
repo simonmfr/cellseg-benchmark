@@ -115,5 +115,5 @@ python /dss/dssfs03/pn52re/pn52re-dss-0001/Git/cellseg-benchmark/scripts/seg_pos
 set -eu
 
 mamba activate seg_postprocessing
-python $HOME/gitrepos/cellseg-benchmark/scripts/seg_postprocessing/vascular_subtyping.py {args.cohort} {seg_method}
+python /dss/dsshome1/0C/ra98gaq/git/cellseg-benchmark-main/scripts/seg_postprocessing/vascular_subtyping.py {args.cohort} {seg_method}
 """)
