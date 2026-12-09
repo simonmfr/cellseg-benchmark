@@ -65,7 +65,7 @@ def compute_ficture_f1(
     obs.index = obs.index.astype(str)
     if method in ["Baysor_2D_denovo", "Baysor_3D_denovo"]:
         obs.index = obs.index.str.extract(r"^(cell_\d+|[^_]+)", expand=False)
-    else:
+    elif not method.startswith("SIS"):
         if not obs.index.str.fullmatch(r"\d+").all():
             obs.index = obs.index.str.slice(0, 10)
 
