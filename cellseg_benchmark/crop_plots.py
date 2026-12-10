@@ -176,9 +176,9 @@ def ficture_image(sample, box=None, res=1.0, fill=5):
     return img, (x0, x0 + size, y0 + size, y0)
 
 
-def plot_ficture_markers(sample, box, markers, res=1.0, w=1.6, gap=0.05, s=1.0):
+def plot_ficture_markers(sample, box, markers, res=1.0, fill=2, w=1.6, gap=0.05, s=1.0):
     """FICTURE map next to the raw transcripts of marker genes in box; markers: {gene: cell type}, colored and labelled by cell type."""
-    img, extent = ficture_image(sample, box, res)
+    img, extent = ficture_image(sample, box, res, fill)
     pts = sd.read_zarr(Path(_constants.BASE_PATH) / "samples" / sample / "sdata_z3.zarr", selection=("points",))[f"{sample}_transcripts"]
     x0, y0, size = box
     t = pts[(pts.x >= x0) & (pts.x < x0 + size) & (pts.y >= y0) & (pts.y < y0 + size)][["x", "y", "gene"]].compute()
