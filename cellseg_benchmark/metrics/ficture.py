@@ -60,14 +60,7 @@ def compute_ficture_f1(
         f1_micro_vascular, f1_macro_vascular (micro = pooled counts, macro = mean of
         per-type f1; vascular = ECs/Pericytes/SMCs/VLMCs).
     """
-    obs = adata.obs[[sample_col, celltype_col]].copy()
-    # obs ids are the boundary cell_id (first 10 chars) plus an AnnData suffix
-    obs.index = obs.index.astype(str)
-    if method in ["Baysor_2D_denovo", "Baysor_3D_denovo"]:
-        obs.index = obs.index.str.extract(r"^(cell_\d+|[^_]+)", expand=False)
-    elif not method.startswith("SIS"):
-        if not obs.index.str.fullmatch(r"\d+").all():
-            obs.index = obs.index.str.slice(0, 10)
+    obs = adata.obs[[sample_col, celltype_col]].set_axis(boundary_ids(adata.obs_names, method))
 
     samples = obs[sample_col].unique().tolist()
     per_sample = joblib.Parallel(n_jobs=n_jobs, verbose=10)(
@@ -179,8 +172,18 @@ def _transcript_factors(sample, base_path):
     return transcripts
 
 
-def _labelled_transcripts(sample, celltypes, method, base_path):
-    """Return per-transcript canonical labels (ficture, segmentation) for one sample."""
+def boundary_ids(obs_names, method):
+    """Boundary cell ids from obs names: the cell_id (first 10 chars) plus an AnnData suffix; Baysor denovo and SIS differ."""
+    ids = pd.Index(obs_names).astype(str)
+    if method in ["Baysor_2D_denovo", "Baysor_3D_denovo"]:
+        return ids.str.extract(r"^(cell_\d+|[^_]+)", expand=False)
+    if method.startswith("SIS") or ids.str.fullmatch(r"\d+").all():
+        return ids
+    return ids.str.slice(0, 10)
+
+
+def _labelled_transcripts(sample, celltypes, method, base_path, gene=False):
+    """Return per-transcript canonical labels (ficture, segmentation) for one sample; gene=True adds each transcript's gene."""
     try:
         transcripts = _transcript_factors(sample, base_path)
     except FileNotFoundError:
@@ -197,13 +200,16 @@ def _labelled_transcripts(sample, celltypes, method, base_path):
 
     # Observed label: segmentation cell type of the polygon each transcript lies in -> canonical.
     # 3D methods have one polygon per z plane: match transcripts to polygons of their own plane.
-    if any(method.startswith(p) for p in _constants.methods_3D):
+    is_3d = any(method.startswith(p) for p in _constants.methods_3D)
+    if is_3d or gene:
+        points = sd.read_zarr(pathlib.Path(base_path) / "samples" / sample / "sdata_z3.zarr", selection=("points",))[f"{sample}_transcripts"]
+        for col in ["z"] * is_3d + ["gene"] * gene:
+            transcripts[col] = points[col].compute().astype(str if col == "gene" else float).to_numpy()
+        del points
+    if is_3d:
         z_col = next((c for c in ("ZIndex", "layer", "z_plane") if c in boundaries.columns), None)
         if z_col is None:
             raise ValueError(f"[{sample}/{method}] 3D boundaries have no ZIndex, layer or z_plane column")
-        points = sd.read_zarr(pathlib.Path(base_path) / "samples" / sample / "sdata_z3.zarr", selection=("points",))
-        transcripts["z"] = points[f"{sample}_transcripts"]["z"].compute().to_numpy()
-        del points
         plane = boundaries[z_col].astype(float)
         transcripts = pd.concat([
             su.assign_points_to_polygons(t, boundaries[plane == z], polygon_id_col="cell", output_col="cell")
@@ -230,6 +236,7 @@ def _labelled_transcripts(sample, celltypes, method, base_path):
             .map(_constants.true_cluster)
             .to_numpy(),
         }
+        | ({"gene": transcripts["gene"].to_numpy()} if gene else {})
     ).dropna()
 
     del transcripts
