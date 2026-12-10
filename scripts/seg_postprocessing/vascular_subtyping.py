@@ -148,33 +148,6 @@ def main():
     )
     sub = sub[~sub.obs["contaminated"]].copy()
 
-    logger.info("Flag ECs with mural (pericyte/SMC) transcripts...")
-    # vascular-to-vascular contamination is not covered above: mural markers detected in < 10% of ABC ECs, flagged among ECs only
-    mural_markers = {ct: [g for g in top100[ct] if g in frac.columns[frac.loc["ECs"] < 0.1]][:5] for ct in ["Pericytes", "SMCs"]}
-    mural_markers = {k: v for k, v in mural_markers.items() if len(v) >= 3}
-    logger.info(f"Mural markers: {mural_markers}")
-    ecs = cell_annotation_utils.flag_contamination(
-        sub[sub.obs[cell_type_col] == "ECs"].copy(),
-        mural_markers,
-        layer="volume_log1p_norm",
-        absolute_min=1,
-        z_threshold=2,
-        logger=logger,
-    )
-    plot_embedding(
-        ecs,
-        "X_umap_harmony_20_50",
-        ["contaminated"] + [f"contaminated_{k}" for k in mural_markers],
-        plot_path / "ec_mural_contamination_umap.png",
-        ncols=3,
-    )
-    logger.info(
-        "ECs with mural transcripts per condition:\n%s",
-        pd.crosstab(ecs.obs["contaminated"], ecs.obs[args.condition_col], margins=True),
-    )
-    sub = sub[~sub.obs_names.isin(ecs.obs_names[ecs.obs["contaminated"]])].copy()
-    del ecs
-
     logger.info("Re-process vascular subset...")
     sub = adata_utils.clean_pca_umap(sub, logger=None)
     sub.X = sub.layers["counts"]
@@ -219,6 +192,33 @@ def main():
     ec_like = is_ec | (sub.obs["score_panEC"] >= cutoff)
     logger.info(f"Gated non-ECs: {(~ec_like).sum()}")
     sub.obs["ec_zonation"] = sub.obs["ec_zonation"].astype("object").where(ec_like)
+
+    logger.info("Flag ECs with mural (pericyte/SMC) transcripts...")
+    # among all EC-like cells (annotated and rescued): mural markers detected in < 10% of ABC ECs, same thresholds as above
+    mural_markers = {ct: [g for g in top100[ct] if g in frac.columns[frac.loc["ECs"] < 0.1]][:5] for ct in ["Pericytes", "SMCs"]}
+    mural_markers = {k: v for k, v in mural_markers.items() if len(v) >= 3}
+    logger.info(f"Mural markers: {mural_markers}")
+    ecs = cell_annotation_utils.flag_contamination(
+        sub[ec_like.to_numpy()].copy(),
+        mural_markers,
+        layer="volume_log1p_norm",
+        absolute_min=1,
+        z_threshold=2,
+        logger=logger,
+    )
+    plot_embedding(
+        ecs,
+        "X_umap_harmony_10_20",
+        [cell_type_col, "contaminated"] + [f"contaminated_{k}" for k in mural_markers],
+        plot_path / "ec_mural_contamination_umap.png",
+        ncols=4,
+    )
+    logger.info(
+        "EC-like cells with mural transcripts per annotation and condition:\n%s",
+        pd.crosstab([ecs.obs[cell_type_col], ecs.obs["contaminated"]], ecs.obs[args.condition_col], margins=True),
+    )
+    sub = sub[~sub.obs_names.isin(ecs.obs_names[ecs.obs["contaminated"]])].copy()
+    del ecs
 
     sub.obs["ec_zonation"] = pd.Categorical(
         sub.obs["ec_zonation"], categories=list(_constants.cell_type_colors.keys())
