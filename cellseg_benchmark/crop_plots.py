@@ -141,6 +141,58 @@ def draw(ax, sdata, sample, method, box, style="outlines", qc="post", lw=0.4):
     ax.axis("off")
 
 
+@cache
+def _ficture_pixels(sample):
+    """FICTURE pixels in µm with the cell type of their top factor (as scored in FICTURE F1)."""
+    f = fu.find_ficture_output(sample, _constants.BASE_PATH)
+    meta = fu.parse_metadata(f)
+    p = fu.read_ficture_pixels(f, usecols=["X", "Y", "K1"])
+    return pd.DataFrame({"x": p.X / float(meta["SCALE"]) + float(meta["OFFSET_X"]),
+                         "y": p.Y / float(meta["SCALE"]) + float(meta["OFFSET_Y"]),
+                         "cell_type": p.K1.map(fu.factor_cell_types(f))})
+
+
+def ficture_image(sample, box=None, res=1.0):
+    """RGB image of the FICTURE map in box (xmin, ymin, size in µm; None = whole section), one pixel per res µm."""
+    p = _ficture_pixels(sample)
+    if box is None:
+        box = (p.x.min(), p.y.min(), max(np.ptp(p.x), np.ptp(p.y)))
+    x0, y0, size = box
+    p = p[p.x.between(x0, x0 + size, inclusive="left") & p.y.between(y0, y0 + size, inclusive="left")]
+    n = int(np.ceil(size / res))
+    img = np.ones((n, n, 3))
+    rgb = {t: to_rgb(_constants.cell_type_colors.get(t, "#d9d9d9")) for t in p.cell_type.fillna("other").unique()}
+    img[((p.y - y0) / res).astype(int), ((p.x - x0) / res).astype(int)] = np.array([rgb[t] for t in p.cell_type.fillna("other")])
+    return img, (x0, x0 + size, y0 + size, y0)
+
+
+def plot_ficture_markers(sample, box, markers, res=0.5, w=1.6, gap=0.05, s=1.0):
+    """FICTURE map next to the raw transcripts of marker genes in box; markers: {gene: cell type}, colored by cell type."""
+    img, extent = ficture_image(sample, box, res)
+    pts = sd.read_zarr(Path(_constants.BASE_PATH) / "samples" / sample / "sdata_z3.zarr", selection=("points",))[f"{sample}_transcripts"]
+    x0, y0, size = box
+    t = pts[(pts.x >= x0) & (pts.x < x0 + size) & (pts.y >= y0) & (pts.y < y0 + size)][["x", "y", "gene"]].compute()
+    t["gene"] = t.gene.astype(str)
+    fig = plt.figure(figsize=(2 * w + gap, w + 0.25))
+    axs = [fig.add_axes([i * (w + gap) / (2 * w + gap), 0, w / (2 * w + gap), w / (w + 0.25)]) for i in range(2)]
+    axs[0].imshow(img, extent=extent, interpolation="nearest")
+    axs[0].set_title("FICTURE", fontsize=6, pad=2)
+    bg = t[~t.gene.isin(markers)]
+    axs[1].scatter(bg.x, bg.y, s=0.3 * s, c="#d9d9d9", lw=0, rasterized=True)
+    for gene, ct in markers.items():
+        d = t[t.gene == gene]
+        axs[1].scatter(d.x, d.y, s=s, c=_constants.cell_type_colors[ct], lw=0, rasterized=True)
+    axs[1].set_title("Marker transcripts", fontsize=6, pad=2)
+    for ax in axs:
+        ax.plot([x0 + size - 30, x0 + size - 5], [y0 + size - 5] * 2, color="k", lw=0.6, solid_capstyle="butt")
+        ax.set(xlim=(x0, x0 + size), ylim=(y0 + size, y0), aspect="equal")
+        ax.axis("off")
+    fig.legend(handles=[plt.Line2D([], [], ls="", marker="o", ms=3, color=_constants.cell_type_colors[ct],
+                                   label=f"$\\it{{{g}}}$ ({_constants.display_names.get(ct, ct)})") for g, ct in markers.items()],
+               loc="upper left", bbox_to_anchor=((w + gap) / (2 * w + gap), 0), frameon=False, fontsize=5, handletextpad=0.1, labelspacing=0.3)
+    return fig
+
+
 def _title(name):
     return name.replace(" (", "\n(") if "(" in name else name.replace(" ", "\n", 1)
 
