@@ -60,7 +60,7 @@ def find_zonation_candidates(cohort, method, tile=200, n=8):
     v = pd.read_csv(_av_path(cohort, method), index_col=0)
     v = v.assign(x0=v.x // tile * tile, y0=v.y // tile * tile, third=pd.cut(v.av, [0, 1 / 3, 2 / 3, 1], labels=["arterial", "capillary", "venous"], include_lowest=True))
     key = [v["sample"], v.x0, v.y0]
-    tiles = pd.crosstab(key, v.cell_type).reindex(columns=["SMCs", "Pericytes"], fill_value=0).join(pd.crosstab(key, v.third)).fillna(0)
+    tiles = pd.crosstab(key, v.cell_type).reindex(columns=["SMCs", "Pericytes"], fill_value=0).join(pd.crosstab(key, v.third.astype(str)).reindex(columns=["arterial", "capillary", "venous"], fill_value=0)).fillna(0)
     tiles["score"] = (tiles.arterial * tiles.capillary * tiles.venous) ** (1 / 3) * (tiles.SMCs > 0)
     tiles = tiles[tiles.score > 0]
     picked = []
