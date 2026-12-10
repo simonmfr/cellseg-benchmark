@@ -112,9 +112,9 @@ def main():
     candidates = sorted(set(top100.stack()) & set(sub.var_names) & set(abc.var_names))
     abc = abc[abc.obs["cell_type_dea"].isin(vascular_types), candidates].copy()
     frac = sc.get.aggregate(abc, by="cell_type_dea", func="count_nonzero").to_df(layer="count_nonzero")
-    frac = frac.div(abc.obs["cell_type_dea"].value_counts(), axis=0)  # detection rate per ABC vascular type
+    frac = frac.div(abc.obs["cell_type_dea"].value_counts(), axis=0).max()
     del abc
-    clean = frac.columns[frac.max() < 0.1].difference(set(top100[vascular_types].stack()))
+    clean = frac.index[frac < 0.1].difference(set(top100[vascular_types].stack()))
     contamination_markers = {
         ct: [g for g in top100[ct] if g in clean][:5]
         for ct in top100.columns.difference(vascular_types)
@@ -182,21 +182,14 @@ def main():
         score_threshold=0.15,
     )
 
-    logger.info("Gate non-EC rescue: pan-EC score and EC signal above mural signal...")
+    logger.info("Gate non-EC rescue by pan-EC score...")
     pan_ec = [g for g in top100["ECs"] if g in sub.var_names][:10]
     sub = cell_annotation_utils.score_cell_types(
         sub, {"panEC": pan_ec}, top_n_genes=10, layer="volume_log1p_norm"
     )
     is_ec = sub.obs[cell_type_col] == "ECs"
     cutoff = sub.obs.loc[is_ec, "score_panEC"].quantile(0.05)
-    # mixed EC-mural cells: rescue only if the EC signal is larger than the mural signal, each relative to its annotated cell type
-    mural_markers = {ct: [g for g in top100[ct] if g in frac.columns[frac.loc["ECs"] < 0.1]][:5] for ct in ["Pericytes", "SMCs"]}
-    markers = {"ECs": pan_ec, **mural_markers}
-    expr = sc.get.obs_df(sub, keys=list(dict.fromkeys(sum(markers.values(), []))), layer="volume_log1p_norm")
-    signal = pd.DataFrame({ct: expr[genes].mean(axis=1) / expr.loc[(sub.obs[cell_type_col] == ct).to_numpy(), genes].mean(axis=1).mean() for ct, genes in markers.items()})
-    ec_like = is_ec | ((sub.obs["score_panEC"] >= cutoff) & (signal["ECs"] > signal[["Pericytes", "SMCs"]].max(axis=1)))
-    logger.info(f"Mural markers: {mural_markers}")
-    logger.info("Rescued as ECs per annotation:\n%s", pd.crosstab(sub.obs[cell_type_col], ec_like & ~is_ec))
+    ec_like = is_ec | (sub.obs["score_panEC"] >= cutoff)
     logger.info(f"Gated non-ECs: {(~ec_like).sum()}")
     sub.obs["ec_zonation"] = sub.obs["ec_zonation"].astype("object").where(ec_like)
 
