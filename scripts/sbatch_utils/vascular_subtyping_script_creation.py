@@ -107,7 +107,7 @@ python /dss/dssfs03/pn52re/pn52re-dss-0001/Git/cellseg-benchmark/scripts/seg_pos
             f.write(f"""#!/bin/bash
 #SBATCH -p lrz-cpu
 #SBATCH --qos=cpu
-#SBATCH --exclude=cpu-007,cpu-010,cpu-011
+#SBATCH --constraint=CPU-350GB
 #SBATCH -t {time_limit}
 #SBATCH --mem={memory}
 #SBATCH -J {job_name}
