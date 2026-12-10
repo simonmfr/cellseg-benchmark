@@ -162,7 +162,7 @@ def ficture_image(sample, box=None, res=1.0):
     n = int(np.ceil(size / res))
     img = np.ones((n, n, 3))
     rgb = {t: to_rgb(_constants.cell_type_colors.get(t, "#d9d9d9")) for t in p.cell_type.fillna("other").unique()}
-    img[((p.y - y0) / res).astype(int), ((p.x - x0) / res).astype(int)] = np.array([rgb[t] for t in p.cell_type.fillna("other")])
+    img[((p.y - y0) / res).astype(int), ((p.x - x0) / res).astype(int)] = np.array([rgb[t] for t in p.cell_type.fillna("other")]).reshape(-1, 3)
     return img, (x0, x0 + size, y0 + size, y0)
 
 
