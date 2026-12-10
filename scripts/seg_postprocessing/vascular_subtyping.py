@@ -217,7 +217,9 @@ def main():
         "EC-like cells with mural transcripts per annotation and condition:\n%s",
         pd.crosstab([ecs.obs[cell_type_col], ecs.obs["contaminated"]], ecs.obs[args.condition_col], margins=True),
     )
-    sub = sub[~sub.obs_names.isin(ecs.obs_names[ecs.obs["contaminated"]])].copy()
+    flagged = sub.obs_names.isin(ecs.obs_names[ecs.obs["contaminated"]])
+    sub.obs["ec_zonation"] = sub.obs["ec_zonation"].where(~flagged)  # flagged rescue candidates keep their original label
+    sub = sub[~(flagged & is_ec.to_numpy())].copy()  # flagged annotated ECs are contaminated: removed
     del ecs
 
     sub.obs["ec_zonation"] = pd.Categorical(
