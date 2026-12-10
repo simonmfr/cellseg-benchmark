@@ -150,6 +150,7 @@ def _transcript_factors(sample, base_path):
         selection=("points",),
     )
     transcripts = sdata[f"{sample}_transcripts"][["x", "y"]].compute()
+    transcripts.attrs = {}
     del sdata
 
     meta = fu.parse_metadata(pixel_file)
