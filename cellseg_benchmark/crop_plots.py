@@ -167,7 +167,7 @@ def ficture_image(sample, box=None, res=1.0):
 
 
 def plot_ficture_markers(sample, box, markers, res=0.5, w=1.6, gap=0.05, s=1.0):
-    """FICTURE map next to the raw transcripts of marker genes in box; markers: {gene: cell type}, colored by cell type."""
+    """FICTURE map next to the raw transcripts of marker genes in box; markers: {gene: cell type}, colored and labelled by cell type."""
     img, extent = ficture_image(sample, box, res)
     pts = sd.read_zarr(Path(_constants.BASE_PATH) / "samples" / sample / "sdata_z3.zarr", selection=("points",))[f"{sample}_transcripts"]
     x0, y0, size = box
@@ -187,8 +187,9 @@ def plot_ficture_markers(sample, box, markers, res=0.5, w=1.6, gap=0.05, s=1.0):
         ax.plot([x0 + size - 30, x0 + size - 5], [y0 + size - 5] * 2, color="k", lw=0.6, solid_capstyle="butt")
         ax.set(xlim=(x0, x0 + size), ylim=(y0 + size, y0), aspect="equal")
         ax.axis("off")
+    n = pd.Series(markers).value_counts(sort=False)
     fig.legend(handles=[plt.Line2D([], [], ls="", marker="o", ms=3, color=_constants.cell_type_colors[ct],
-                                   label=f"$\\it{{{g}}}$ ({_constants.display_names.get(ct, ct)})") for g, ct in markers.items()],
+                                   label=f"{_constants.display_names.get(ct, ct)} markers ({k} genes)") for ct, k in n.items()],
                loc="upper left", bbox_to_anchor=((w + gap) / (2 * w + gap), 0), frameon=False, fontsize=5, handletextpad=0.1, labelspacing=0.3)
     return fig
 
