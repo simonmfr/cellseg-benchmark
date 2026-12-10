@@ -11,6 +11,7 @@ import pandas as pd
 import spatialdata as sd
 import spatialdata_plot  # noqa: F401
 from matplotlib.colors import LinearSegmentedColormap, to_hex, to_rgb
+from scipy.spatial import cKDTree
 
 from . import _constants
 from . import ficture_utils as fu
@@ -152,17 +153,26 @@ def _ficture_pixels(sample):
                          "cell_type": p.K1.map(fu.factor_cell_types(f))})
 
 
-def ficture_image(sample, box=None, res=1.0):
-    """RGB image of the FICTURE map in box (xmin, ymin, size in µm; None = whole section), one pixel per res µm."""
+def ficture_image(sample, box=None, res=1.0, fill=5):
+    """RGB image of the FICTURE map in box (xmin, ymin, size in µm; None = whole section), one pixel per res µm.
+
+    fill > 0: each image pixel takes the nearest FICTURE pixel within fill µm, as transcripts do in FICTURE F1 (5 µm).
+    fill = 0: plain binning, fast for whole sections.
+    """
     p = _ficture_pixels(sample)
     if box is None:
         box = (p.x.min(), p.y.min(), max(np.ptp(p.x), np.ptp(p.y)))
     x0, y0, size = box
-    p = p[p.x.between(x0, x0 + size, inclusive="left") & p.y.between(y0, y0 + size, inclusive="left")]
+    p = p[p.x.between(x0 - fill, x0 + size + fill, inclusive="left") & p.y.between(y0 - fill, y0 + size + fill, inclusive="left")]
     n = int(np.ceil(size / res))
+    rgb = np.array([to_rgb(_constants.cell_type_colors.get(t, "#d9d9d9")) for t in p.cell_type.fillna("other")]).reshape(-1, 3)
     img = np.ones((n, n, 3))
-    rgb = {t: to_rgb(_constants.cell_type_colors.get(t, "#d9d9d9")) for t in p.cell_type.fillna("other").unique()}
-    img[((p.y - y0) / res).astype(int), ((p.x - x0) / res).astype(int)] = np.array([rgb[t] for t in p.cell_type.fillna("other")]).reshape(-1, 3)
+    if fill:
+        g = (np.arange(n) + 0.5) * res
+        d, i = cKDTree(p[["x", "y"]].to_numpy()).query(np.column_stack([np.tile(x0 + g, n), np.repeat(y0 + g, n)]), distance_upper_bound=fill)
+        img.reshape(-1, 3)[np.isfinite(d)] = rgb[i[np.isfinite(d)]]
+    else:
+        img[((p.y - y0) / res).astype(int).clip(0, n - 1), ((p.x - x0) / res).astype(int).clip(0, n - 1)] = rgb
     return img, (x0, x0 + size, y0 + size, y0)
 
 
