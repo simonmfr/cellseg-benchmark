@@ -10,7 +10,7 @@ import numpy as np
 import pandas as pd
 import spatialdata as sd
 import spatialdata_plot  # noqa: F401
-from matplotlib.colors import LinearSegmentedColormap, to_rgb
+from matplotlib.colors import LinearSegmentedColormap, to_hex, to_rgb
 
 from . import _constants
 from . import ficture_utils as fu
@@ -46,6 +46,38 @@ def find_candidates(cohort, exclude=(), tile=70, n=8, ref="vpt_3D_DAPI_PolyT", r
     return pd.DataFrame(picked).drop(columns="Index")
 
 
+def _av_path(cohort, method):
+    """AV scores and positions of vascular cells, written by notebooks/script_setup/test-av-zonation.ipynb."""
+    return _adata_path(cohort, method).with_name("av_scores.csv")
+
+
+def find_zonation_candidates(cohort, method, tile=200, n=8):
+    """Tiles that show the arteriole -> capillary -> venule continuum: SMCs present and ECs from all AV thirds.
+
+    Score = geometric mean of arterial (AV < 1/3), capillary and venous (AV > 2/3) EC counts; at most 2 per sample, 3 tiles apart.
+    """
+    v = pd.read_csv(_av_path(cohort, method), index_col=0)
+    v = v.assign(x0=v.x // tile * tile, y0=v.y // tile * tile, third=pd.cut(v.av, [0, 1 / 3, 2 / 3, 1], labels=["arterial", "capillary", "venous"], include_lowest=True))
+    key = [v["sample"], v.x0, v.y0]
+    tiles = pd.crosstab(key, v.cell_type).reindex(columns=["SMCs", "Pericytes"], fill_value=0).join(pd.crosstab(key, v.third)).fillna(0)
+    tiles["score"] = (tiles.arterial * tiles.capillary * tiles.venous) ** (1 / 3) * (tiles.SMCs > 0)
+    tiles = tiles[tiles.score > 0]
+    picked = []
+    for r in tiles.reset_index().sort_values("score", ascending=False).itertuples():
+        same = [p for p in picked if p.sample == r.sample]
+        if len(same) < 2 and all(np.hypot(r.x0 - p.x0, r.y0 - p.y0) >= 3 * tile for p in same):
+            picked.append(r)
+        if len(picked) == n:
+            break
+    return pd.DataFrame(picked).drop(columns="Index").assign(size=tile)
+
+
+@cache
+def _av_scores(sample, method):
+    v = pd.read_csv(_av_path(sample.split("_")[0], method), index_col=0)
+    return v.loc[v["sample"] == sample, "av"].rename(index=str)
+
+
 @cache
 def _cell_types(sample, method, vascular=False):
     """cell_type_revised, or with vascular=True overridden by cell_type_vascular where available."""
@@ -62,7 +94,7 @@ def _cell_types(sample, method, vascular=False):
 
 
 def draw(ax, sdata, sample, method, box, style="outlines", qc="post", lw=0.4):
-    """Draw one method in box (xmin, ymin, size in µm) as outlines on DAPI, filled cell types ("celltypes", or "vascular" with vascular subtyping labels) or outlines on FICTURE transcripts.
+    """Draw one method in box (xmin, ymin, size in µm) as outlines on DAPI, filled cell types ("celltypes", or "vascular" with vascular subtyping labels), outlines on FICTURE transcripts, or "zonation" (ECs by AV score, mural cells by type).
 
     qc="both" adds QC-removed cells as grey outlines.
     """
@@ -83,11 +115,17 @@ def draw(ax, sdata, sample, method, box, style="outlines", qc="post", lw=0.4):
     if method.startswith(tuple(_constants.methods_3D)):
         g = g.reset_index(drop=True)[["cell_id", "geometry"]].dissolve("cell_id")
     gi = g.index.astype(str)
-    ids, ct = _cell_types(sample, method, style == "vascular")
-    ct = pd.Series(ct, index=ids.where(ids.isin(gi), ids.str.rsplit("-", n=1).str[0]))
+    ids, ct = _cell_types(sample, method, style in ("vascular", "zonation"))
+    key = ids.where(ids.isin(gi), ids.str.rsplit("-", n=1).str[0])
+    ct = pd.Series(ct, index=key)
     ct = ct[~ct.index.duplicated()].reindex(gi).to_numpy()
-    if style in ("celltypes", "vascular"):
+    if style in ("celltypes", "vascular", "zonation"):
         fill = pd.Series(ct).map(_constants.cell_type_colors).fillna("#e0e0e0").to_numpy()
+        if style == "zonation":  # ECs by AV score (coolwarm), pericytes and SMCs by type, other cells grey
+            av = pd.Series(_av_scores(sample, method).reindex(ids).to_numpy(), index=key)
+            av = av[~av.index.duplicated()].reindex(gi).to_numpy()
+            fill = np.where(np.isin(ct, ["Pericytes", "SMCs"]), fill, "#e0e0e0").astype(object)
+            fill[~np.isnan(av)] = [to_hex(c) for c in plt.cm.coolwarm(av[~np.isnan(av)])]
         order = np.argsort(-g.area.to_numpy())
         g.iloc[order].plot(ax=ax, aspect=None, color=fill[order].tolist(), lw=0.4, edgecolor=[tuple(0.7 * v for v in to_rgb(c)) for c in fill[order]])
     else:

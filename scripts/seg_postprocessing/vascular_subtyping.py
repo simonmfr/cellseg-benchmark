@@ -145,6 +145,35 @@ def main():
     )
     sub = sub[~sub.obs["contaminated"]].copy()
 
+    logger.info("Flag ECs with mural (pericyte/SMC) transcripts...")
+    # vascular-to-vascular contamination is not covered above; same markers rule and thresholds, among ECs only
+    mural_markers = {
+        ct: [g for g in top100[ct] if g in sub.var_names and g not in set(top100["ECs"])][:5]
+        for ct in ["Pericytes", "SMCs"]
+    }
+    logger.info(f"Mural markers: {mural_markers}")
+    ecs = cell_annotation_utils.flag_contamination(
+        sub[sub.obs[cell_type_col] == "ECs"].copy(),
+        mural_markers,
+        layer="volume_log1p_norm",
+        absolute_min=1,
+        z_threshold=2,
+        logger=logger,
+    )
+    plot_embedding(
+        ecs,
+        "X_umap_harmony_20_50",
+        ["contaminated"] + [f"contaminated_{k}" for k in mural_markers],
+        plot_path / "ec_mural_contamination_umap.png",
+        ncols=3,
+    )
+    logger.info(
+        "ECs with mural transcripts per condition:\n%s",
+        pd.crosstab(ecs.obs["contaminated"], ecs.obs[args.condition_col], margins=True),
+    )
+    sub = sub[~sub.obs_names.isin(ecs.obs_names[ecs.obs["contaminated"]])].copy()
+    del ecs
+
     logger.info("Re-process vascular subset...")
     sub = adata_utils.clean_pca_umap(sub, logger=None)
     sub.X = sub.layers["counts"]
