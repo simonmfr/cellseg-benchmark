@@ -166,7 +166,7 @@ def ficture_image(sample, box=None, res=1.0):
     return img, (x0, x0 + size, y0 + size, y0)
 
 
-def plot_ficture_markers(sample, box, markers, res=0.5, w=1.6, gap=0.05, s=1.0):
+def plot_ficture_markers(sample, box, markers, res=1.0, w=1.6, gap=0.05, s=1.0):
     """FICTURE map next to the raw transcripts of marker genes in box; markers: {gene: cell type}, colored and labelled by cell type."""
     img, extent = ficture_image(sample, box, res)
     pts = sd.read_zarr(Path(_constants.BASE_PATH) / "samples" / sample / "sdata_z3.zarr", selection=("points",))[f"{sample}_transcripts"]
@@ -178,7 +178,7 @@ def plot_ficture_markers(sample, box, markers, res=0.5, w=1.6, gap=0.05, s=1.0):
     axs[0].imshow(img, extent=extent, interpolation="nearest")
     axs[0].set_title("FICTURE", fontsize=6, pad=2)
     bg = t[~t.gene.isin(markers)]
-    axs[1].scatter(bg.x, bg.y, s=0.3 * s, c="#d9d9d9", lw=0, rasterized=True)
+    axs[1].scatter(bg.x, bg.y, s=0.3 * s, c="#ececec", lw=0, rasterized=True)
     for gene, ct in markers.items():
         d = t[t.gene == gene]
         axs[1].scatter(d.x, d.y, s=s, c=_constants.cell_type_colors[ct], lw=0, rasterized=True)
