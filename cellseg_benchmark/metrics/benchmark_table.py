@@ -50,9 +50,10 @@ def z_vs_tissue(z, tissue):
 
 
 def add_scores(df):
-    """Add total and expression scores as means of the category scores, sorted by total."""
+    """Add the total score and alternative scorings (without z integrity, with % transcripts), sorted by total."""
     df["total_score"] = df[list(categories)].mean(axis=1)
-    df["expr_score"] = df[["clustering", "marker"]].mean(axis=1)
+    df["no_z_score"] = df[[c for c in categories if c != "z"]].mean(axis=1)
+    df["tx_score"] = df[[*categories, "pct_assigned_qced"]].mean(axis=1)
     return df.sort_values("total_score", ascending=False)
 
 
