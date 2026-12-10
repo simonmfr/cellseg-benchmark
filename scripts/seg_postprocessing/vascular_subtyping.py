@@ -112,9 +112,9 @@ def main():
     candidates = sorted(set(top100.stack()) & set(sub.var_names) & set(abc.var_names))
     abc = abc[abc.obs["cell_type_dea"].isin(vascular_types), candidates].copy()
     frac = sc.get.aggregate(abc, by="cell_type_dea", func="count_nonzero").to_df(layer="count_nonzero")
-    frac = frac.div(abc.obs["cell_type_dea"].value_counts(), axis=0).max()
+    frac = frac.div(abc.obs["cell_type_dea"].value_counts(), axis=0)  # detection rate per ABC vascular type
     del abc
-    clean = frac.index[frac < 0.1].difference(set(top100[vascular_types].stack()))
+    clean = frac.columns[frac.max() < 0.1].difference(set(top100[vascular_types].stack()))
     contamination_markers = {
         ct: [g for g in top100[ct] if g in clean][:5]
         for ct in top100.columns.difference(vascular_types)
@@ -147,6 +147,33 @@ def main():
         ),
     )
     sub = sub[~sub.obs["contaminated"]].copy()
+
+    logger.info("Flag ECs with mural (pericyte/SMC) transcripts...")
+    # vascular-to-vascular contamination is not covered above: mural markers detected in < 10% of ABC ECs, flagged among ECs only
+    mural_markers = {ct: [g for g in top100[ct] if g in frac.columns[frac.loc["ECs"] < 0.1]][:5] for ct in ["Pericytes", "SMCs"]}
+    mural_markers = {k: v for k, v in mural_markers.items() if len(v) >= 3}
+    logger.info(f"Mural markers: {mural_markers}")
+    ecs = cell_annotation_utils.flag_contamination(
+        sub[sub.obs[cell_type_col] == "ECs"].copy(),
+        mural_markers,
+        layer="volume_log1p_norm",
+        absolute_min=1,
+        z_threshold=2,
+        logger=logger,
+    )
+    plot_embedding(
+        ecs,
+        "X_umap_harmony_20_50",
+        ["contaminated"] + [f"contaminated_{k}" for k in mural_markers],
+        plot_path / "ec_mural_contamination_umap.png",
+        ncols=3,
+    )
+    logger.info(
+        "ECs with mural transcripts per condition:\n%s",
+        pd.crosstab(ecs.obs["contaminated"], ecs.obs[args.condition_col], margins=True),
+    )
+    sub = sub[~sub.obs_names.isin(ecs.obs_names[ecs.obs["contaminated"]])].copy()
+    del ecs
 
     logger.info("Re-process vascular subset...")
     sub = adata_utils.clean_pca_umap(sub, logger=None)
