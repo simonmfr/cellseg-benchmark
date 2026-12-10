@@ -144,13 +144,18 @@ def draw(ax, sdata, sample, method, box, style="outlines", qc="post", lw=0.4):
 
 @cache
 def _ficture_pixels(sample):
-    """FICTURE pixels in µm with the cell type of their top factor (as scored in FICTURE F1)."""
-    f = fu.find_ficture_output(sample, _constants.BASE_PATH)
+    """FICTURE pixels in µm with the cell type of their top factor (as scored in FICTURE F1), cached as parquet next to the pixel file."""
+    f = Path(fu.find_ficture_output(sample, _constants.BASE_PATH))
+    cache = f.parent.parent / "ficture_pixels.parquet"
+    if cache.exists() and cache.stat().st_mtime > f.stat().st_mtime:
+        return pd.read_parquet(cache)
     meta = fu.parse_metadata(f)
     p = fu.read_ficture_pixels(f, usecols=["X", "Y", "K1"])
-    return pd.DataFrame({"x": p.X / float(meta["SCALE"]) + float(meta["OFFSET_X"]),
-                         "y": p.Y / float(meta["SCALE"]) + float(meta["OFFSET_Y"]),
-                         "cell_type": p.K1.map(fu.factor_cell_types(f))})
+    p = pd.DataFrame({"x": (p.X / float(meta["SCALE"]) + float(meta["OFFSET_X"])).astype("float32"),
+                      "y": (p.Y / float(meta["SCALE"]) + float(meta["OFFSET_Y"])).astype("float32"),
+                      "cell_type": p.K1.map(fu.factor_cell_types(str(f))).astype("category")})
+    p.to_parquet(cache)
+    return p
 
 
 def ficture_image(sample, box=None, res=1.0, fill=5):
@@ -165,7 +170,8 @@ def ficture_image(sample, box=None, res=1.0, fill=5):
     x0, y0, size = box
     p = p[p.x.between(x0 - fill, x0 + size + fill, inclusive="left") & p.y.between(y0 - fill, y0 + size + fill, inclusive="left")]
     n = int(np.ceil(size / res))
-    rgb = np.array([to_rgb(_constants.cell_type_colors.get(t, "#d9d9d9")) for t in p.cell_type.fillna("other")]).reshape(-1, 3)
+    ct = pd.Categorical(p.cell_type.astype(object).fillna("other"))
+    rgb = np.array([to_rgb(_constants.cell_type_colors.get(t, "#d9d9d9")) for t in ct.categories]).reshape(-1, 3)[ct.codes]
     img = np.ones((n, n, 3))
     if fill:
         g = (np.arange(n) + 0.5) * res
@@ -179,9 +185,9 @@ def ficture_image(sample, box=None, res=1.0, fill=5):
 def plot_ficture_markers(sample, box, markers, res=1.0, fill=2, w=1.6, gap=0.05, s=1.0):
     """FICTURE map next to the raw transcripts of marker genes in box; markers: {gene: cell type}, colored and labelled by cell type."""
     img, extent = ficture_image(sample, box, res, fill)
-    pts = sd.read_zarr(Path(_constants.BASE_PATH) / "samples" / sample / "sdata_z3.zarr", selection=("points",))[f"{sample}_transcripts"]
     x0, y0, size = box
-    t = pts[(pts.x >= x0) & (pts.x < x0 + size) & (pts.y >= y0) & (pts.y < y0 + size)][["x", "y", "gene"]].compute()
+    t = pd.read_parquet(Path(_constants.BASE_PATH) / "samples" / sample / "sdata_z3.zarr/points" / f"{sample}_transcripts/points.parquet",
+                        columns=["x", "y", "gene"], filters=[("x", ">=", x0), ("x", "<", x0 + size), ("y", ">=", y0), ("y", "<", y0 + size)])
     t["gene"] = t.gene.astype(str)
     fig = plt.figure(figsize=(2 * w + gap, w + 0.25))
     axs = [fig.add_axes([i * (w + gap) / (2 * w + gap), 0, w / (2 * w + gap), w / (w + 0.25)]) for i in range(2)]
