@@ -182,45 +182,23 @@ def main():
         score_threshold=0.15,
     )
 
-    logger.info("Gate non-EC rescue by pan-EC score...")
+    logger.info("Gate non-EC rescue: pan-EC score and EC signal above mural signal...")
     pan_ec = [g for g in top100["ECs"] if g in sub.var_names][:10]
     sub = cell_annotation_utils.score_cell_types(
         sub, {"panEC": pan_ec}, top_n_genes=10, layer="volume_log1p_norm"
     )
     is_ec = sub.obs[cell_type_col] == "ECs"
     cutoff = sub.obs.loc[is_ec, "score_panEC"].quantile(0.05)
-    ec_like = is_ec | (sub.obs["score_panEC"] >= cutoff)
+    # mixed EC-mural cells: rescue only if the EC signal is larger than the mural signal, each relative to its annotated cell type
+    mural_markers = {ct: [g for g in top100[ct] if g in frac.columns[frac.loc["ECs"] < 0.1]][:5] for ct in ["Pericytes", "SMCs"]}
+    markers = {"ECs": pan_ec, **mural_markers}
+    expr = sc.get.obs_df(sub, keys=list(dict.fromkeys(sum(markers.values(), []))), layer="volume_log1p_norm")
+    signal = pd.DataFrame({ct: expr[genes].mean(axis=1) / expr.loc[(sub.obs[cell_type_col] == ct).to_numpy(), genes].mean(axis=1).mean() for ct, genes in markers.items()})
+    ec_like = is_ec | ((sub.obs["score_panEC"] >= cutoff) & (signal["ECs"] > signal[["Pericytes", "SMCs"]].max(axis=1)))
+    logger.info(f"Mural markers: {mural_markers}")
+    logger.info("Rescued as ECs per annotation:\n%s", pd.crosstab(sub.obs[cell_type_col], ec_like & ~is_ec))
     logger.info(f"Gated non-ECs: {(~ec_like).sum()}")
     sub.obs["ec_zonation"] = sub.obs["ec_zonation"].astype("object").where(ec_like)
-
-    logger.info("Flag ECs with mural (pericyte/SMC) transcripts...")
-    # among all EC-like cells (annotated and rescued): mural markers detected in < 10% of ABC ECs, same thresholds as above
-    mural_markers = {ct: [g for g in top100[ct] if g in frac.columns[frac.loc["ECs"] < 0.1]][:5] for ct in ["Pericytes", "SMCs"]}
-    mural_markers = {k: v for k, v in mural_markers.items() if len(v) >= 3}
-    logger.info(f"Mural markers: {mural_markers}")
-    ecs = cell_annotation_utils.flag_contamination(
-        sub[ec_like.to_numpy()].copy(),
-        mural_markers,
-        layer="volume_log1p_norm",
-        absolute_min=1,
-        z_threshold=2,
-        logger=logger,
-    )
-    plot_embedding(
-        ecs,
-        "X_umap_harmony_10_20",
-        [cell_type_col, "contaminated"] + [f"contaminated_{k}" for k in mural_markers],
-        plot_path / "ec_mural_contamination_umap.png",
-        ncols=4,
-    )
-    logger.info(
-        "EC-like cells with mural transcripts per annotation and condition:\n%s",
-        pd.crosstab([ecs.obs[cell_type_col], ecs.obs["contaminated"]], ecs.obs[args.condition_col], margins=True),
-    )
-    flagged = sub.obs_names.isin(ecs.obs_names[ecs.obs["contaminated"]])
-    sub.obs["ec_zonation"] = sub.obs["ec_zonation"].where(~flagged)  # flagged rescue candidates keep their original label
-    sub = sub[~(flagged & is_ec.to_numpy())].copy()  # flagged annotated ECs are contaminated: removed
-    del ecs
 
     sub.obs["ec_zonation"] = pd.Categorical(
         sub.obs["ec_zonation"], categories=list(_constants.cell_type_colors.keys())
