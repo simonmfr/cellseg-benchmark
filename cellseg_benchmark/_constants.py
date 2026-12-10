@@ -290,6 +290,8 @@ cell_type_colors = {
     "Low-Read-Cells": "#D9D9D9",
 }  # Updated method-to-color mapping with distinct, moderately saturated shades
 
+display_names = {"VLMCs": "Fibroblasts"}
+
 brain_regions_colors = {
     "MEN": "#A9DDD0",
     "CTX_1": "#66C2A5",

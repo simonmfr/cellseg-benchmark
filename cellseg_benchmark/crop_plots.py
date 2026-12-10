@@ -183,7 +183,7 @@ def plot_sections(cells, rotate={}, width=7.08, ncol=6, s=0.1, alpha=0.7):
     ax.text(x0 + 500, y0 - 100, "1 mm", ha="center", va="bottom", fontsize=5)
     for c, (t, *_, b) in blocks.items():
         fig.text(0, (t + b) / 2 / H, {"aging": "Aging", "ABCAtlas": "ABC Atlas", "VizgenMouseBrain": "Vizgen"}[c], rotation=90, va="center", fontsize=6)
-    fig.legend(handles=[plt.Line2D([], [], ls="", marker="o", ms=3, color=col, label=t) for t, col in _constants.cell_type_colors.items()
+    fig.legend(handles=[plt.Line2D([], [], ls="", marker="o", ms=3, color=col, label=_constants.display_names.get(t, t)) for t, col in _constants.cell_type_colors.items()
                         if t in set(cells.cell_type_revised)],
                loc="lower center", ncol=8, frameon=False, fontsize=5, handletextpad=0.1, columnspacing=0.8, labelspacing=0.3)
     return fig
