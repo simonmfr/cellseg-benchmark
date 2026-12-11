@@ -60,14 +60,14 @@ SBATCH_DIR.mkdir(parents=False, exist_ok=True)
 
 for seg_method in methods:
     if seg_method == "Negative_Control_Rastered_5":
-        time_limit, memory = "1-00:00:00", "200G"
+        time_limit, memory = "1-00:00:00", "300G"
     elif any(k in seg_method for k in ["Baysor", "Cellpose"]) or seg_method in [
         "Negative_Control_Rastered_10",
         "Negative_Control_Voronoi",
     ]:
         time_limit, memory = "10:00:00", "150G"
     else:
-        time_limit, memory = "02:00:00", "25G"
+        time_limit, memory = "02:00:00", "60G"
 
     job_name = f"dea_edgeR_aging_{seg_method}{tag}"
     sbatch_file = SBATCH_DIR / f"{job_name}.sbatch"
