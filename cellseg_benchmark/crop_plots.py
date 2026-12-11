@@ -220,7 +220,7 @@ def vessels(mask):
     return np.where(mask, lab, 0)
 
 
-def plot_ficture_markers(sample, box, markers, res=1.0, fill=2, w=1.6, gap=0.05, s=1.0):
+def plot_ficture_markers(sample, box, markers, res=1.0, fill=1, w=1.6, gap=0.05, s=1.0):
     """FICTURE map next to the raw transcripts of marker genes in box; markers: {gene: cell type}, colored and labelled by cell type."""
     img, extent = ficture_image(sample, box, res, fill)
     x0, y0, size = box
