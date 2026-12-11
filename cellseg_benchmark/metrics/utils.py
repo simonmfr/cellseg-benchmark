@@ -222,6 +222,16 @@ def compute_metric(
     results_df.to_csv(results_name)
 
 
+def boundary_cell_ids(obs_names, method):
+    """Boundary ``cell_id`` of each cell: obs names are the boundary id (first 10 chars) plus an AnnData suffix."""
+    ids = pd.Index(obs_names).astype(str)
+    if method in ["Baysor_2D_denovo", "Baysor_3D_denovo"]:
+        return pd.Index(ids.str.extract(r"^(cell_\d+|[^_]+)", expand=False))
+    if method.startswith("SIS") or ids.str.fullmatch(r"\d+").all():
+        return ids
+    return ids.str.slice(0, 10)
+
+
 def parse_slurm_mem_to_gb(x: str) -> float:
     """Helper function to parse slurm memory usage in GB."""
     if x is None:

@@ -18,7 +18,7 @@ from .. import _constants
 from .. import ficture_utils as fu
 from .. import sdata_utils as su
 from . import f1_score
-from .utils import clean_method_name
+from .utils import boundary_cell_ids, clean_method_name
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s]: %(message)s")
 logger = logging.getLogger("ficture_f1")
@@ -61,13 +61,7 @@ def compute_ficture_f1(
         per-type f1; vascular = ECs/Pericytes/SMCs/VLMCs).
     """
     obs = adata.obs[[sample_col, celltype_col]].copy()
-    # obs ids are the boundary cell_id (first 10 chars) plus an AnnData suffix
-    obs.index = obs.index.astype(str)
-    if method in ["Baysor_2D_denovo", "Baysor_3D_denovo"]:
-        obs.index = obs.index.str.extract(r"^(cell_\d+|[^_]+)", expand=False)
-    elif not method.startswith("SIS"):
-        if not obs.index.str.fullmatch(r"\d+").all():
-            obs.index = obs.index.str.slice(0, 10)
+    obs.index = boundary_cell_ids(obs.index, method)
 
     samples = obs[sample_col].unique().tolist()
     per_sample = joblib.Parallel(n_jobs=n_jobs, verbose=10)(
