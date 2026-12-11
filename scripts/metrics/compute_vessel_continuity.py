@@ -2,8 +2,9 @@
 """Vessel continuity: connected vascular areas in FICTURE vs segmentation.
 
 Vascular = ECs, Pericytes, SMCs. On a 2 µm grid, FICTURE marks cells whose nearest FICTURE pixel (within 2 µm) is vascular;
-each method marks the raster of its vascular cells' outlines (3D: all z-planes). Areas are 8-connected components.
-Writes metrics/merged/ficture/vessel_components.csv (sample, method, area in µm² per component).
+each method marks the raster of its vascular cells' outlines (3D: all z-planes).
+Vessels: vascular area connected after bridging gaps up to ~4 µm (one 2 µm dilation), same for all.
+Writes metrics/merged/ficture/vessel_components.csv (sample, method, vascular area in µm² per vessel).
 Usage: compute_vessel_continuity.py <sample> [<sample> ...]   (aging samples)
 """
 import pathlib
@@ -48,8 +49,9 @@ for s in sys.argv[1:]:
         g = b.geometry[np.asarray(pd.Index(b["cell_id"] if "cell_id" in b.columns else b.index).astype(str).isin(ids))]
         masks[m] = rasterize(g, out_shape=shape, transform=Affine(res, 0, x0, 0, res, y0)).astype(bool) if len(g) else np.zeros(shape, bool)
     for m, mk in masks.items():
-        lab, _ = ndimage.label(mk, structure=np.ones((3, 3)))
-        out.append(pd.DataFrame({"area": np.bincount(lab.ravel())[1:] * res**2}).assign(sample=s, method=m))
+        lab, _ = ndimage.label(ndimage.binary_dilation(mk), structure=np.ones((3, 3)))  # gaps up to ~4 µm bridged
+        area = np.bincount(lab[mk])[1:] * res**2
+        out.append(pd.DataFrame({"area": area[area > 0]}).assign(sample=s, method=m))
     print(s, "done", flush=True)
 path = base / "metrics/merged/ficture/vessel_components.csv"
 path.parent.mkdir(parents=True, exist_ok=True)
