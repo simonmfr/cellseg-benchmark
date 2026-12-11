@@ -220,31 +220,35 @@ def vessels(mask):
     return np.where(mask, lab, 0)
 
 
-def plot_ficture_markers(sample, box, markers, res=1.0, fill=1, w=1.6, gap=0.05, s=1.0):
-    """FICTURE map next to the raw transcripts of marker genes in box; markers: {gene: cell type}, colored and labelled by cell type."""
+def plot_ficture_markers(sample, box, markers, res=1.0, fill=1, w=1.6, gap=0.05, s=1.5):
+    """FICTURE map, FICTURE restricted to the marker cell types, and raw marker transcripts in box; markers: {gene: cell type}."""
     img, extent = ficture_image(sample, box, res, fill)
+    shown = [to_rgb(_constants.cell_type_colors[t]) for t in set(markers.values())]
+    subset = np.where(np.any([np.all(np.isclose(img, c), axis=-1) for c in shown], axis=0)[..., None], img, 1)
     x0, y0, size = box
     t = pd.read_parquet(Path(_constants.BASE_PATH) / "samples" / sample / "sdata_z3.zarr/points" / f"{sample}_transcripts/points.parquet",
                         columns=["x", "y", "gene"], filters=[("x", ">=", x0), ("x", "<", x0 + size), ("y", ">=", y0), ("y", "<", y0 + size)])
     t["gene"] = t.gene.astype(str)
-    fig = plt.figure(figsize=(2 * w + gap, w + 0.25))
-    axs = [fig.add_axes([i * (w + gap) / (2 * w + gap), 0, w / (2 * w + gap), w / (w + 0.25)]) for i in range(2)]
-    axs[0].imshow(img, extent=extent, interpolation="nearest")
-    axs[0].set_title("FICTURE", fontsize=6, pad=2)
+    W = 3 * w + 2 * gap
+    fig = plt.figure(figsize=(W, w + 0.25))
+    axs = [fig.add_axes([i * (w + gap) / W, 0, w / W, w / (w + 0.25)]) for i in range(3)]
+    for ax, im, title in zip(axs, [img, subset], ["FICTURE", "FICTURE, these cell types"]):
+        ax.imshow(im, extent=extent, interpolation="nearest")
+        ax.set_title(title, fontsize=6, pad=2)
     bg = t[~t.gene.isin(markers)]
-    axs[1].scatter(bg.x, bg.y, s=0.3 * s, c="#ececec", lw=0, rasterized=True)
+    axs[2].scatter(bg.x, bg.y, s=0.3, c="#ececec", lw=0, rasterized=True)
     for gene, ct in markers.items():
         d = t[t.gene == gene]
-        axs[1].scatter(d.x, d.y, s=s, c=_constants.cell_type_colors[ct], lw=0, rasterized=True)
-    axs[1].set_title("Marker transcripts", fontsize=6, pad=2)
+        axs[2].scatter(d.x, d.y, s=s, c=_constants.cell_type_colors[ct], lw=0, rasterized=True)
+    axs[2].set_title("Marker transcripts", fontsize=6, pad=2)
     for ax in axs:
         ax.plot([x0 + size - 30, x0 + size - 5], [y0 + size - 5] * 2, color="k", lw=0.6, solid_capstyle="butt")
         ax.set(xlim=(x0, x0 + size), ylim=(y0 + size, y0), aspect="equal")
         ax.axis("off")
     n = pd.Series(markers).value_counts(sort=False)
     fig.legend(handles=[plt.Line2D([], [], ls="", marker="o", ms=3, color=_constants.cell_type_colors[ct],
-                                   label=f"{_constants.display_names.get(ct, ct)} markers ({k} genes)") for ct, k in n.items()],
-               loc="upper left", bbox_to_anchor=((w + gap) / (2 * w + gap), 0), frameon=False, fontsize=5, handletextpad=0.1, labelspacing=0.3)
+                                   label=f"{_constants.display_names.get(ct, ct)} ({k} marker genes)") for ct, k in n.items()],
+               loc="upper left", bbox_to_anchor=((w + gap) / W, 0), frameon=False, fontsize=5, handletextpad=0.1, labelspacing=0.3, ncol=2)
     return fig
 
 
