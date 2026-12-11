@@ -182,6 +182,44 @@ def ficture_image(sample, box=None, res=1.0, fill=5):
     return img, (x0, x0 + size, y0 + size, y0)
 
 
+def vessel_masks(sample, methods, box=None, res=2.0, vascular=("ECs", "Pericytes", "SMCs")):
+    """Vascular masks on a res µm grid in box (xmin, ymin, size in µm; None = whole section).
+
+    FICTURE: grid cells whose nearest FICTURE pixel (within res µm) is vascular. Methods: raster of their vascular cells' outlines (3D: all z-planes).
+    """
+    from rasterio.features import rasterize
+    from rasterio.transform import Affine
+    from spatialdata._io.io_shapes import _read_shapes
+
+    from .metrics.ficture import boundary_ids
+
+    p = _ficture_pixels(sample)
+    if box is None:
+        box = (p.x.min(), p.y.min(), max(np.ptp(p.x), np.ptp(p.y)))
+    x0, y0, size = box
+    n = int(np.ceil(size / res))
+    p = p[p.x.between(x0 - res, x0 + size + res) & p.y.between(y0 - res, y0 + size + res)]
+    g = (np.arange(n) + 0.5) * res
+    d, i = cKDTree(p[["x", "y"]].to_numpy()).query(np.column_stack([np.tile(x0 + g, n), np.repeat(y0 + g, n)]), distance_upper_bound=res)
+    masks = {"FICTURE": (np.isfinite(d) & p.cell_type.isin(vascular).to_numpy()[np.minimum(i, len(p) - 1)]).reshape(n, n)}
+    for m in methods:
+        ids, ct = _cell_types(sample, m)
+        keep = set(boundary_ids(ids[np.isin(ct, vascular)], m))
+        b = sd.transform(_read_shapes(Path(_constants.BASE_PATH) / "samples" / sample / "sdata_z3.zarr/shapes" / f"boundaries_{m}"), to_coordinate_system="micron")
+        b = b[np.asarray(pd.Index(b["cell_id"] if "cell_id" in b.columns else b.index).astype(str).isin(keep))].cx[x0:x0 + size, y0:y0 + size]
+        geoms = [x for x in b.geometry if x is not None and not x.is_empty]
+        masks[m] = rasterize(geoms, out_shape=(n, n), transform=Affine(res, 0, x0, 0, res, y0)).astype(bool) if geoms else np.zeros((n, n), bool)
+    return masks, (x0, x0 + size, y0 + size, y0)
+
+
+def vessels(mask):
+    """Label vessels: vascular area less than ~2 grid cells apart counts as one (one dilation), labels only on vascular cells."""
+    from scipy import ndimage
+
+    lab, _ = ndimage.label(ndimage.binary_dilation(mask), structure=np.ones((3, 3)))
+    return np.where(mask, lab, 0)
+
+
 def plot_ficture_markers(sample, box, markers, res=1.0, fill=2, w=1.6, gap=0.05, s=1.0):
     """FICTURE map next to the raw transcripts of marker genes in box; markers: {gene: cell type}, colored and labelled by cell type."""
     img, extent = ficture_image(sample, box, res, fill)
