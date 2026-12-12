@@ -300,7 +300,7 @@ def top_bottom_similarity_per_cell(adata, method, base_path, sample_col="sample"
 
     Returns:
         DataFrame indexed like ``adata.obs`` with columns top_bottom_similarity,
-        top_bottom_p, n_transcripts, z_integrity (NaN for cells without transcripts).
+        top_bottom_p, n_transcripts, z_planes, z_integrity (NaN for cells without transcripts).
     """
     rng = np.random.default_rng(seed)
     out = []
@@ -339,5 +339,5 @@ def top_bottom_similarity_per_cell(adata, method, base_path, sample_col="sample"
         counts = scipy.sparse.csr_matrix((np.ones(keep.sum()), (2 * cell[keep] + part[keep], gene[keep])), shape=(2 * len(ids), len(genes)))
         scores = [top_bottom_similarity(*counts[2 * i : 2 * i + 2].toarray().astype(int), rng=rng, **kwargs) for i in range(len(ids))]
         out.append(pd.DataFrame(scores, index=ids, columns=["top_bottom_similarity", "top_bottom_p"]).assign(
-            n_transcripts=tx.groupby("cell").size(), z_integrity=tx.groupby("cell")["z_integrity"].mean()))
+            n_transcripts=tx.groupby("cell").size(), z_planes=tx.groupby("cell")["z"].nunique(), z_integrity=tx.groupby("cell")["z_integrity"].mean()))
     return pd.concat(out).reindex(adata.obs.index.astype(str))
