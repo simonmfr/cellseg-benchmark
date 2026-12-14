@@ -9,9 +9,8 @@ from .ovrl import (
     load_z_integrity_maps,
     low_z_integrity_per_cell,
     low_z_integrity_per_gene,
-    top_bottom_similarity_per_cell,
-    compute_top_bottom_similarity,
 )
+from .top_bottom_similarity import compute_top_bottom_similarity, top_bottom_similarity_per_cell
 from .marker_gene_based import (
     compute_marker_F1_score,
     compute_MECR_score,
@@ -40,6 +39,7 @@ from . import ficture
 from . import general
 from . import marker_gene_based
 from . import ovrl
+from . import top_bottom_similarity
 from . import utils
 
 __all__ = [
