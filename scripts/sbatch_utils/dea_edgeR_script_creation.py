@@ -2,7 +2,8 @@
 import pathlib
 import sys
 
-BASE_PATH = (pathlib.Path(__file__).parents[2] / "data").resolve()
+REPO = pathlib.Path(__file__).resolve().parents[2]
+BASE_PATH = (REPO / "data").resolve()
 SBATCH_DIR = BASE_PATH / "misc/sbatches/sbatch_dea_edgeR"
 extra = " ".join(sys.argv[1:])
 tag = "".join("_" + a.lstrip("-") for a in sys.argv[1:])
@@ -59,14 +60,14 @@ SBATCH_DIR.mkdir(parents=False, exist_ok=True)
 
 for seg_method in methods:
     if seg_method == "Negative_Control_Rastered_5":
-        time_limit, memory = "1-00:00:00", "200G"
+        time_limit, memory = "1-00:00:00", "300G"
     elif any(k in seg_method for k in ["Baysor", "Cellpose"]) or seg_method in [
         "Negative_Control_Rastered_10",
         "Negative_Control_Voronoi",
     ]:
         time_limit, memory = "10:00:00", "150G"
     else:
-        time_limit, memory = "02:00:00", "25G"
+        time_limit, memory = "02:00:00", "60G"
 
     job_name = f"dea_edgeR_aging_{seg_method}{tag}"
     sbatch_file = SBATCH_DIR / f"{job_name}.sbatch"
@@ -82,7 +83,7 @@ for seg_method in methods:
 #SBATCH --container-image="{BASE_PATH}/misc/enroot_images/testing/analysis.sqsh"
 
 set -eu
-cd /dss/dsshome1/0C/ra98gaq/git/cellseg-benchmark-main
+cd {REPO}
 mamba activate analysis
 
 python scripts/analysis/dea_edgeR.py aging {seg_method} {extra}
