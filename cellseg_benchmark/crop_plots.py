@@ -10,7 +10,7 @@ import numpy as np
 import pandas as pd
 import spatialdata as sd
 import spatialdata_plot  # noqa: F401
-from matplotlib.colors import LinearSegmentedColormap, to_rgb
+from matplotlib.colors import LinearSegmentedColormap, to_hex, to_rgb
 
 from . import _constants
 from . import ficture_utils as fu
@@ -46,6 +46,38 @@ def find_candidates(cohort, exclude=(), tile=70, n=8, ref="vpt_3D_DAPI_PolyT", r
     return pd.DataFrame(picked).drop(columns="Index")
 
 
+def _av_path(cohort, method):
+    """AV scores and positions of vascular cells, written by notebooks/script_setup/test-av-zonation.ipynb."""
+    return _adata_path(cohort, method).with_name("av_scores.csv")
+
+
+def find_zonation_candidates(cohort, method, tile=200, n=8):
+    """Tiles that show the arteriole -> capillary -> venule continuum: SMCs present and ECs from all AV thirds.
+
+    Score = geometric mean of arterial (AV < 1/3), capillary and venous (AV > 2/3) EC counts; at most 2 per sample, 3 tiles apart.
+    """
+    v = pd.read_csv(_av_path(cohort, method), index_col=0)
+    v = v.assign(x0=v.x // tile * tile, y0=v.y // tile * tile, third=pd.cut(v.av, [0, 1 / 3, 2 / 3, 1], labels=["arterial", "capillary", "venous"], include_lowest=True))
+    key = [v["sample"], v.x0, v.y0]
+    tiles = pd.crosstab(key, v.cell_type).reindex(columns=["SMCs", "Pericytes"], fill_value=0).join(pd.crosstab(key, v.third)).fillna(0)
+    tiles["score"] = (tiles.arterial * tiles.capillary * tiles.venous) ** (1 / 3) * (tiles.SMCs > 0)
+    tiles = tiles[tiles.score > 0]
+    picked = []
+    for r in tiles.reset_index().sort_values("score", ascending=False).itertuples():
+        same = [p for p in picked if p.sample == r.sample]
+        if len(same) < 2 and all(np.hypot(r.x0 - p.x0, r.y0 - p.y0) >= 3 * tile for p in same):
+            picked.append(r)
+        if len(picked) == n:
+            break
+    return pd.DataFrame(picked).drop(columns="Index").assign(size=tile)
+
+
+@cache
+def _av_scores(sample, method):
+    v = pd.read_csv(_av_path(sample.split("_")[0], method), index_col=0)
+    return v.loc[v["sample"] == sample, "av"].rename(index=str)
+
+
 @cache
 def _cell_types(sample, method, vascular=False):
     """cell_type_revised, or with vascular=True overridden by cell_type_vascular where available."""
@@ -62,7 +94,7 @@ def _cell_types(sample, method, vascular=False):
 
 
 def draw(ax, sdata, sample, method, box, style="outlines", qc="post", lw=0.4):
-    """Draw one method in box (xmin, ymin, size in µm) as outlines on DAPI, filled cell types ("celltypes", or "vascular" with vascular subtyping labels) or outlines on FICTURE transcripts.
+    """Draw one method in box (xmin, ymin, size in µm) as outlines on DAPI, filled cell types ("celltypes", or "vascular" with vascular subtyping labels), outlines on FICTURE transcripts, or "zonation" (ECs by AV score, mural cells by type).
 
     qc="both" adds QC-removed cells as grey outlines.
     """
@@ -83,11 +115,17 @@ def draw(ax, sdata, sample, method, box, style="outlines", qc="post", lw=0.4):
     if method.startswith(tuple(_constants.methods_3D)):
         g = g.reset_index(drop=True)[["cell_id", "geometry"]].dissolve("cell_id")
     gi = g.index.astype(str)
-    ids, ct = _cell_types(sample, method, style == "vascular")
-    ct = pd.Series(ct, index=ids.where(ids.isin(gi), ids.str.rsplit("-", n=1).str[0]))
+    ids, ct = _cell_types(sample, method, style in ("vascular", "zonation"))
+    key = ids.where(ids.isin(gi), ids.str.rsplit("-", n=1).str[0])
+    ct = pd.Series(ct, index=key)
     ct = ct[~ct.index.duplicated()].reindex(gi).to_numpy()
-    if style in ("celltypes", "vascular"):
+    if style in ("celltypes", "vascular", "zonation"):
         fill = pd.Series(ct).map(_constants.cell_type_colors).fillna("#e0e0e0").to_numpy()
+        if style == "zonation":  # ECs by AV score (coolwarm), pericytes and SMCs by type, other cells grey
+            av = pd.Series(_av_scores(sample, method).reindex(ids).to_numpy(), index=key)
+            av = av[~av.index.duplicated()].reindex(gi).to_numpy()
+            fill = np.where(np.isin(ct, ["Pericytes", "SMCs"]), fill, "#e0e0e0").astype(object)
+            fill[~np.isnan(av)] = [to_hex(c) for c in plt.cm.coolwarm(av[~np.isnan(av)])]
         order = np.argsort(-g.area.to_numpy())
         g.iloc[order].plot(ax=ax, aspect=None, color=fill[order].tolist(), lw=0.4, edgecolor=[tuple(0.7 * v for v in to_rgb(c)) for c in fill[order]])
     else:
@@ -101,6 +139,58 @@ def draw(ax, sdata, sample, method, box, style="outlines", qc="post", lw=0.4):
     ax.plot([xlim[1] - 30, xlim[1] - 5], [ylim[1] - 5] * 2, color="k", lw=3 * lw, solid_capstyle="butt")
     ax.set(xlim=xlim, ylim=(ylim[1], ylim[0]), aspect="equal")
     ax.axis("off")
+
+
+@cache
+def _ficture_pixels(sample):
+    """FICTURE pixels in µm with the cell type of their top factor (as scored in FICTURE F1)."""
+    f = fu.find_ficture_output(sample, _constants.BASE_PATH)
+    meta = fu.parse_metadata(f)
+    p = fu.read_ficture_pixels(f, usecols=["X", "Y", "K1"])
+    return pd.DataFrame({"x": p.X / float(meta["SCALE"]) + float(meta["OFFSET_X"]),
+                         "y": p.Y / float(meta["SCALE"]) + float(meta["OFFSET_Y"]),
+                         "cell_type": p.K1.map(fu.factor_cell_types(f))})
+
+
+def ficture_image(sample, box=None, res=1.0):
+    """RGB image of the FICTURE map in box (xmin, ymin, size in µm; None = whole section), one pixel per res µm."""
+    p = _ficture_pixels(sample)
+    if box is None:
+        box = (p.x.min(), p.y.min(), max(np.ptp(p.x), np.ptp(p.y)))
+    x0, y0, size = box
+    p = p[p.x.between(x0, x0 + size, inclusive="left") & p.y.between(y0, y0 + size, inclusive="left")]
+    n = int(np.ceil(size / res))
+    img = np.ones((n, n, 3))
+    rgb = {t: to_rgb(_constants.cell_type_colors.get(t, "#d9d9d9")) for t in p.cell_type.fillna("other").unique()}
+    img[((p.y - y0) / res).astype(int), ((p.x - x0) / res).astype(int)] = np.array([rgb[t] for t in p.cell_type.fillna("other")]).reshape(-1, 3)
+    return img, (x0, x0 + size, y0 + size, y0)
+
+
+def plot_ficture_markers(sample, box, markers, res=0.5, w=1.6, gap=0.05, s=1.0):
+    """FICTURE map next to the raw transcripts of marker genes in box; markers: {gene: cell type}, colored by cell type."""
+    img, extent = ficture_image(sample, box, res)
+    pts = sd.read_zarr(Path(_constants.BASE_PATH) / "samples" / sample / "sdata_z3.zarr", selection=("points",))[f"{sample}_transcripts"]
+    x0, y0, size = box
+    t = pts[(pts.x >= x0) & (pts.x < x0 + size) & (pts.y >= y0) & (pts.y < y0 + size)][["x", "y", "gene"]].compute()
+    t["gene"] = t.gene.astype(str)
+    fig = plt.figure(figsize=(2 * w + gap, w + 0.25))
+    axs = [fig.add_axes([i * (w + gap) / (2 * w + gap), 0, w / (2 * w + gap), w / (w + 0.25)]) for i in range(2)]
+    axs[0].imshow(img, extent=extent, interpolation="nearest")
+    axs[0].set_title("FICTURE", fontsize=6, pad=2)
+    bg = t[~t.gene.isin(markers)]
+    axs[1].scatter(bg.x, bg.y, s=0.3 * s, c="#d9d9d9", lw=0, rasterized=True)
+    for gene, ct in markers.items():
+        d = t[t.gene == gene]
+        axs[1].scatter(d.x, d.y, s=s, c=_constants.cell_type_colors[ct], lw=0, rasterized=True)
+    axs[1].set_title("Marker transcripts", fontsize=6, pad=2)
+    for ax in axs:
+        ax.plot([x0 + size - 30, x0 + size - 5], [y0 + size - 5] * 2, color="k", lw=0.6, solid_capstyle="butt")
+        ax.set(xlim=(x0, x0 + size), ylim=(y0 + size, y0), aspect="equal")
+        ax.axis("off")
+    fig.legend(handles=[plt.Line2D([], [], ls="", marker="o", ms=3, color=_constants.cell_type_colors[ct],
+                                   label=f"$\\it{{{g}}}$ ({_constants.display_names.get(ct, ct)})") for g, ct in markers.items()],
+               loc="upper left", bbox_to_anchor=((w + gap) / (2 * w + gap), 0), frameon=False, fontsize=5, handletextpad=0.1, labelspacing=0.3)
+    return fig
 
 
 def _title(name):
@@ -183,7 +273,7 @@ def plot_sections(cells, rotate={}, width=7.08, ncol=6, s=0.1, alpha=0.7):
     ax.text(x0 + 500, y0 - 100, "1 mm", ha="center", va="bottom", fontsize=5)
     for c, (t, *_, b) in blocks.items():
         fig.text(0, (t + b) / 2 / H, {"aging": "Aging", "ABCAtlas": "ABC Atlas", "VizgenMouseBrain": "Vizgen"}[c], rotation=90, va="center", fontsize=6)
-    fig.legend(handles=[plt.Line2D([], [], ls="", marker="o", ms=3, color=col, label=t) for t, col in _constants.cell_type_colors.items()
+    fig.legend(handles=[plt.Line2D([], [], ls="", marker="o", ms=3, color=col, label=_constants.display_names.get(t, t)) for t, col in _constants.cell_type_colors.items()
                         if t in set(cells.cell_type_revised)],
                loc="lower center", ncol=8, frameon=False, fontsize=5, handletextpad=0.1, columnspacing=0.8, labelspacing=0.3)
     return fig

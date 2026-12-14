@@ -129,7 +129,7 @@ def plot_cell_type_distribution(cohort, results_suffix, methods=None, show=False
 
     with plt.rc_context({"font.size": 7, "axes.linewidth": 0.6, "ytick.major.width": 0.6}):
         fig, ax = plt.subplots(figsize=(0.17 * df_pct.shape[1], 2.4))
-        df_pct.T.plot.bar(stacked=True, ax=ax, color=[colors[ct] for ct in df_pct.index], width=0.82, lw=0, legend=False)
+        df_pct.rename(index=_constants.display_names).T.plot.bar(stacked=True, ax=ax, color=[colors[ct] for ct in df_pct.index], width=0.82, lw=0, legend=False)
         ax.set(xlabel="", ylabel="Cells (%)", ylim=(0, 100), yticks=[0, 50, 100], xlim=(-0.6, df_pct.shape[1] - 0.4))
         ax.tick_params(axis="x", length=0, rotation=90)
         ax.spines[["top", "right", "bottom"]].set_visible(False)

@@ -40,11 +40,11 @@ def main(data_path, save_path, staining):
     sopa.segmentation.cellpose(
         sdata,
         channels=[staining, "DAPI"],
-        pretrained_model=pathlib.Path(
+        pretrained_model=str(pathlib.Path(
             BASE_PATH,
             "misc/cellpose_custom_models",
             f"CP_DAPI_{staining}",
-        ),
+        )),
         diameter=89,
         flow_threshold=2,
         cellprob_threshold=-6,
