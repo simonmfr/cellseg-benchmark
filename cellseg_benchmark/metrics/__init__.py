@@ -9,6 +9,8 @@ from .ovrl import (
     load_z_integrity_maps,
     low_z_integrity_per_cell,
     low_z_integrity_per_gene,
+    top_bottom_similarity_per_cell,
+    compute_top_bottom_similarity,
 )
 from .marker_gene_based import (
     compute_marker_F1_score,
@@ -63,6 +65,8 @@ __all__ = [
     "load_z_integrity_maps",
     "low_z_integrity_per_cell",
     "low_z_integrity_per_gene",
+    "compute_top_bottom_similarity",
+    "top_bottom_similarity_per_cell",
     "compute_marker_F1_score",
     "plot_marker_F1_score",
     "compute_MECR_score",
