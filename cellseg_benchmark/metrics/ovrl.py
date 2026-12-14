@@ -16,6 +16,7 @@ import ovrlpy
 import pandas as pd
 import polars
 import scipy.sparse
+import scipy.stats
 import spatialdata as sd
 import yaml
 from rasterio.features import rasterize
@@ -353,29 +354,31 @@ def _top_bottom_sample(sample, obs, method, base_path, q, correct_z_drift, signa
         n_transcripts=tx.groupby("cell").size(), z_planes=tx.groupby("cell")["z"].nunique(), z_integrity=tx.groupby("cell")["z_integrity"].mean())
 
 
-def compute_top_bottom_similarity(adata, method, base_path, sample_col="sample", z_integrity_threshold=0.7, **kwargs):
-    """Top-bottom similarity of a method's cells per sample, z integrity stratum and cell size.
+def compute_top_bottom_similarity(adata, method, base_path, sample_col="sample", **kwargs):
+    """Top-bottom similarity of a method's cells per sample and cell size, and its slope over z integrity.
 
-    Fits the ``compute_metric`` contract; 2D and 3D methods. Cells are split into low and
-    high z integrity (mean VSI below ``z_integrity_threshold``) and into bins of transcripts
-    per cell, since smaller cells score closer to 0.
+    Fits the ``compute_metric`` contract; 2D and 3D methods. As in SegTraQ's method comparison,
+    the score is the mean top-bottom similarity of the cells; the slope and R² of an ordinary
+    least-squares fit of top-bottom similarity on the cell's mean z integrity show how much of it
+    goes with overlapping signal (flat is better). Cells are also binned by transcripts per cell,
+    since smaller cells score closer to 0.
 
     Returns:
-        DataFrame with one row per sample, z_integrity (low, high, all) and transcripts bin
-        (including all). Columns: n_cells, scored_pct, median_tbs, significant_pct (p < 0.05
-        among scored cells), median_transcripts.
+        DataFrame with one row per sample and transcripts bin (including all). Columns: n_cells,
+        scored_pct, mean_tbs, median_tbs, significant_pct (p < 0.05 among scored cells),
+        median_transcripts, slope, r_squared.
     """
     df = top_bottom_similarity_per_cell(adata, method, base_path, sample_col=sample_col, **kwargs).dropna(subset=["n_transcripts"])
     df["sample"] = adata.obs[sample_col].astype(str).reindex(df.index).to_numpy()
     df["transcripts"] = pd.cut(df["n_transcripts"], [0, 50, 100, 200, np.inf], labels=["<50", "50-100", "100-200", ">200"]).astype(str)
-    df["z_integrity"] = np.where(df["z_integrity"].isna(), "none", np.where(df["z_integrity"] < z_integrity_threshold, "low", "high"))
     rows = []
-    for vsi in ("low", "high", "all"):
-        for bin_ in ("<50", "50-100", "100-200", ">200", "all"):
-            sub = df[((df["z_integrity"] == vsi) | (vsi == "all")) & ((df["transcripts"] == bin_) | (bin_ == "all"))]
-            for sample, s in sub.groupby("sample"):
-                scored = s["top_bottom_similarity"].notna()
-                rows.append({"sample": sample, "z_integrity": vsi, "transcripts": bin_, "n_cells": len(s), "scored_pct": 100 * scored.mean(),
-                             "median_tbs": s["top_bottom_similarity"].median(), "significant_pct": 100 * (s.loc[scored, "top_bottom_p"] < 0.05).mean(),
-                             "median_transcripts": s["n_transcripts"].median()})
+    for bin_ in ("<50", "50-100", "100-200", ">200", "all"):
+        for sample, s in df[(df["transcripts"] == bin_) | (bin_ == "all")].groupby("sample"):
+            scored = s.dropna(subset=["top_bottom_similarity"])
+            fit = scored.dropna(subset=["z_integrity"])
+            lr = scipy.stats.linregress(fit["z_integrity"], fit["top_bottom_similarity"]) if len(fit) > 2 else None
+            rows.append({"sample": sample, "transcripts": bin_, "n_cells": len(s), "scored_pct": 100 * len(scored) / len(s),
+                         "mean_tbs": scored["top_bottom_similarity"].mean(), "median_tbs": scored["top_bottom_similarity"].median(),
+                         "significant_pct": 100 * (scored["top_bottom_p"] < 0.05).mean(), "median_transcripts": s["n_transcripts"].median(),
+                         "slope": lr.slope if lr else np.nan, "r_squared": lr.rvalue**2 if lr else np.nan})
     return pd.DataFrame(rows)
