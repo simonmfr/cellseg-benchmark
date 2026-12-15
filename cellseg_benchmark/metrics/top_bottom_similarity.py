@@ -117,31 +117,34 @@ def _top_bottom_sample(sample, obs, method, base_path, q, correct_z_drift, signa
         n_transcripts=tx.groupby("cell").size(), z_planes=tx.groupby("cell")["z"].nunique(), z_integrity=tx.groupby("cell")["z_integrity"].mean())
 
 
-def compute_top_bottom_similarity(adata, method, base_path, sample_col="sample", **kwargs):
-    """Top-bottom similarity of a method's cells per sample and cell size, and its slope over z integrity.
+def compute_top_bottom_similarity(adata, method, base_path, sample_col="sample", z_integrity_threshold=0.7, **kwargs):
+    """Top-bottom similarity of a method's cells per sample, cell size and z integrity, and its slope over z integrity.
 
     Fits the ``compute_metric`` contract; 2D and 3D methods. As in SegTraQ's method comparison,
     the score is the mean top-bottom similarity of the cells; the slope and R² of an ordinary
     least-squares fit of top-bottom similarity on the cell's mean z integrity show how much of it
     goes with overlapping signal (flat is better). Cells are also binned by transcripts per cell,
-    since smaller cells score closer to 0.
+    since smaller cells score closer to 0, and split into low and high mean z integrity.
 
     Returns:
-        DataFrame with one row per sample and transcripts bin (including all). Columns: n_cells,
-        scored_pct, mean_tbs, median_tbs, significant_pct (p < 0.05 among scored cells),
-        median_transcripts, slope, r_squared.
+        DataFrame with one row per sample, transcripts bin and z integrity group (each including all).
+        Columns: n_cells, scored_pct, mean_tbs, median_tbs, significant_pct (p < 0.05 among scored
+        cells), median_transcripts, mean_z_integrity, slope, r_squared.
     """
     df = top_bottom_similarity_per_cell(adata, method, base_path, sample_col=sample_col, **kwargs).dropna(subset=["n_transcripts"])
     df["sample"] = adata.obs[sample_col].astype(str).reindex(df.index).to_numpy()
     df["transcripts"] = pd.cut(df["n_transcripts"], [0, 50, 100, 200, np.inf], labels=["<50", "50-100", "100-200", ">200"]).astype(str)
+    df["z_group"] = pd.cut(df["z_integrity"], [-np.inf, z_integrity_threshold, np.inf], right=False, labels=["low", "high"]).astype(str)
     rows = []
     for bin_ in ("<50", "50-100", "100-200", ">200", "all"):
-        for sample, s in df[(df["transcripts"] == bin_) | (bin_ == "all")].groupby("sample"):
-            scored = s.dropna(subset=["top_bottom_similarity"])
-            fit = scored.dropna(subset=["z_integrity"])
-            lr = scipy.stats.linregress(fit["z_integrity"], fit["top_bottom_similarity"]) if len(fit) > 2 else None
-            rows.append({"sample": sample, "transcripts": bin_, "n_cells": len(s), "scored_pct": 100 * len(scored) / len(s),
-                         "mean_tbs": scored["top_bottom_similarity"].mean(), "median_tbs": scored["top_bottom_similarity"].median(),
-                         "significant_pct": 100 * (scored["top_bottom_p"] < 0.05).mean(), "median_transcripts": s["n_transcripts"].median(),
-                         "slope": lr.slope if lr else np.nan, "r_squared": lr.rvalue**2 if lr else np.nan})
+        for z_group in ("low", "high", "all"):
+            selected = df[((df["transcripts"] == bin_) | (bin_ == "all")) & ((df["z_group"] == z_group) | (z_group == "all"))]
+            for sample, s in selected.groupby("sample"):
+                scored = s.dropna(subset=["top_bottom_similarity"])
+                fit = scored.dropna(subset=["z_integrity"])
+                lr = scipy.stats.linregress(fit["z_integrity"], fit["top_bottom_similarity"]) if len(fit) > 2 else None
+                rows.append({"sample": sample, "transcripts": bin_, "z_integrity": z_group, "n_cells": len(s), "scored_pct": 100 * len(scored) / len(s),
+                             "mean_tbs": scored["top_bottom_similarity"].mean(), "median_tbs": scored["top_bottom_similarity"].median(),
+                             "significant_pct": 100 * (scored["top_bottom_p"] < 0.05).mean(), "median_transcripts": s["n_transcripts"].median(),
+                             "mean_z_integrity": s["z_integrity"].mean(), "slope": lr.slope if lr else np.nan, "r_squared": lr.rvalue**2 if lr else np.nan})
     return pd.DataFrame(rows)
