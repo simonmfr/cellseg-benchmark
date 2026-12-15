@@ -23,9 +23,8 @@ p.add_argument("--all_genes", action="store_true")
 args = p.parse_args()
 
 jin_dir = pathlib.Path(BASE_PATH) / "misc" / "Jin_count_data"
-panel_xlsx = (
-    pathlib.Path(BASE_PATH)
-    / "analysis/aging/Proseg_3D_vpt3D_DAPI_PolyT_nuclei/dea/aging-by-celltype_pseudobulk_edgeR_LRT_WT_24vsWT_3.xlsx"
+panel_adata = (
+    pathlib.Path(BASE_PATH) / "analysis/aging/Proseg_3D_vpt3D_DAPI_PolyT_nuclei/adatas/adata_integrated.h5ad.gz"
 )
 subclasses = {
     "Endo_NN": "ECs",
@@ -40,7 +39,7 @@ subclasses = {
 }
 
 ro.r["source"](str(importlib.resources.files(csb) / "dea_utils.r"))
-genes = pd.concat(pd.read_excel(panel_xlsx, sheet_name=None).values()).gene.unique()
+genes = sc.read_h5ad(panel_adata, backed="r").var_names
 
 adata = sc.read_h5ad(jin_dir / "adata_cleaned_int32.h5ad", backed="r")
 obs = adata.obs
