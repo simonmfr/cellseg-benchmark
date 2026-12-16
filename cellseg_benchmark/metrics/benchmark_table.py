@@ -12,7 +12,7 @@ categories = {
     "clustering": ["silhouette_score"],
     "marker": ["MECR_adj", "marker_f1"],
     "ficture": ["ficture_f1_score"],
-    "z": ["low_z_integrity_vs_tissue"],
+    "z": ["tbs_low_z_integrity"],
 }
 descriptive = [
     "volume_final",
@@ -24,29 +24,36 @@ descriptive = [
 metrics = sum(categories.values(), []) + descriptive
 exclude = ["Negative_Control_Visium", "Ficture_segments"]
 metric_tables = {
-    "general_stats": "general_stats",
-    "assigned_transcript_counts": "assigned_transcripts",
-    "cell_density": "cell_density",
-    "MECR_score_all": "marker_gene_metrics",
-    "ficture_f1": "ficture",
-    "marker_f1_score_cell_type_revised": "marker_gene_metrics",
-    "clustering_score_adata_integrated_cell_type_revised": "cell_type_metrics",
-    "z_integrity_all": "z_integrity",
-    "z_integrity_tissue": "z_integrity",
+    "general_stats": "general_stats/general_stats.csv",
+    "assigned_transcript_counts": "assigned_transcripts/assigned_transcript_counts.csv",
+    "cell_density": "cell_density/cell_density.csv",
+    "MECR_score_all": "marker_gene_metrics/MECR_score_all.csv",
+    "ficture_f1": "ficture/ficture_f1.csv",
+    "marker_f1_score_cell_type_revised": "marker_gene_metrics/marker_f1_score_cell_type_revised.csv",
+    "clustering_score_adata_integrated_cell_type_revised": "cell_type_metrics/clustering_score_adata_integrated_cell_type_revised.csv",
+    "top_bottom_similarity": "top_bottom_similarity/methods/*.csv",
 }
 group_tables = {
-    "MECR_score_groups": "marker_gene_metrics",
-    "z_integrity_groups": "z_integrity",
+    "MECR_score_groups": "marker_gene_metrics/MECR_score_groups.csv",
 }
 
 
-def z_vs_tissue(z, tissue):
-    """Low z integrity share in cells minus the whole-tissue share of the sample (points), mean over samples per method."""
-    z = z.query("signal_threshold == 2 and z_integrity_threshold == 0.7")
-    diff = z.low_z_integrity_pct - z["sample"].map(
-        tissue.set_index("sample").low_z_integrity_pct
-    )
-    return diff.groupby(z.method).mean().rename("low_z_integrity_vs_tissue")
+def read_metric_tables(cohort, tables=metric_tables, base_path=_constants.BASE_PATH):
+    """Metric tables of a cohort, without the summary rows over samples.
+
+    Paths are relative to metrics/<cohort>/; files matching a pattern (one CSV per method) are concatenated.
+    """
+    folder = Path(base_path) / "metrics" / cohort
+    return {
+        table: pd.concat(pd.read_csv(f, index_col=0) for f in sorted(folder.glob(pattern))).query("sample not in ['all', 'all_samples']")
+        for table, pattern in tables.items()
+    }
+
+
+def tbs_low_z_integrity(tbs, group="all"):
+    """Mean top-bottom similarity of the cells with low z integrity, mean over samples per method (higher is better)."""
+    tbs = tbs.query("group == @group and transcripts == 'all' and z_integrity == 'low'")
+    return tbs.groupby("method").mean_tbs.mean().rename("tbs_low_z_integrity")
 
 
 def add_scores(df):
@@ -95,7 +102,6 @@ def build_benchmark_table(dfs, group=None, fit=None):
         cells = all_cells
         transcripts = counts.assigned_count_qced
         mecr = dfs["MECR_score_all"]
-        z = dfs["z_integrity_all"]
     else:
         types = _constants.celltype_groups[group]
         rows = general[general.cell_type_revised.isin(types)]
@@ -109,7 +115,6 @@ def build_benchmark_table(dfs, group=None, fit=None):
         transcripts = cells.n_counts
         cells = cells.div(cells.n_cells, axis=0).assign(n_cells=cells.n_cells)
         mecr = dfs["MECR_score_groups"].query("group == @group")
-        z = dfs["z_integrity_groups"].query("group == @group")
         silhouette = silhouette.iloc[:0]
         marker = marker[
             marker.cell_type.isin(
@@ -144,7 +149,7 @@ def build_benchmark_table(dfs, group=None, fit=None):
             .mean()
             .rename("ficture_f1_score"),
             (density.n_cells / density.tissue_mm2 * fraction).rename("cells_per_mm2"),
-            z_vs_tissue(z, dfs["z_integrity_tissue"]),
+            tbs_low_z_integrity(dfs["top_bottom_similarity"], group or "all"),
         ],
         axis=1,
     ).drop(index=exclude, errors="ignore")
@@ -159,14 +164,12 @@ def build_benchmark_table(dfs, group=None, fit=None):
     is_ficture_seg = df.index.str.startswith("Ficture_segments")
     df.loc[is_ficture_seg, "ficture_f1_score"] = np.nan
     df["is_3d"] = is_3d
-    df["na_z"] = is_3d & df.low_z_integrity_vs_tissue.isna()
     df["na_ficture"] = (is_3d | is_ficture_seg) & df.ficture_f1_score.isna()
 
     df.index = df.index.map(clean_method_name).rename("id")
     df = df.join(df[metrics].add_suffix("_raw"))
     values = df[metrics].assign(
         MECR_adj=-df.MECR_adj,
-        low_z_integrity_vs_tissue=-df.low_z_integrity_vs_tissue,
         cells_per_mm2=np.log10(df.cells_per_mm2),
     )
     low, high = values[~df.is_control].min(), values[~df.is_control].max()
@@ -184,16 +187,7 @@ def build_benchmark_tables(cohorts, group=None, base_path=_constants.BASE_PATH):
     Also returns the combined total score from pooled scaling, for sensitivity checks.
     """
     tables_used = metric_tables | (group_tables if group else {})
-    dfs_by = {
-        cohort: {
-            table: pd.read_csv(
-                Path(base_path) / "metrics" / cohort / folder / f"{table}.csv",
-                index_col=0,
-            ).query("sample not in ['all', 'all_samples']")
-            for table, folder in tables_used.items()
-        }
-        for cohort in cohorts
-    }
+    dfs_by = {cohort: read_metric_tables(cohort, tables_used, base_path) for cohort in cohorts}
     dfs_by["combined"] = {
         t: pd.concat([dfs_by[c][t] for c in cohorts], ignore_index=True)
         for t in tables_used

@@ -163,7 +163,7 @@ metric_names = {
     "intensities_DAPI": "DAPI",
     "intensities_PolyT": "PolyT",
     "low_z_integrity_pct": "Z integrity",
-    "low_z_integrity_vs_tissue": "Z integrity",
+    "tbs_low_z_integrity": "Z integrity",
     "pct_assigned_qced": "% Transcripts",
     "negative_marker_purity": "NMP",
     "MECR": "MECR-raw",

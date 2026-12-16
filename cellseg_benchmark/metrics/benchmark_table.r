@@ -30,7 +30,7 @@ plot_benchmark_heatmap <- function(df_funky, out_file, metric_labels, family = "
     "silhouette_score",           "expression", "funkyrect", "expression",  "Silhouette",   box,
     "sep2",                       "",           "text",      NA,            "",             list(width = 0.3),
     "ficture_f1_score",           "spatial",    "funkyrect", "spatial",     "Ficture F1",   box,
-    "low_z_integrity_vs_tissue",  "spatial",    "funkyrect", "spatial",     "Z integrity",  box,
+    "tbs_low_z_integrity",        "spatial",    "funkyrect", "spatial",     "Z integrity",  box,
     "sep3",                       "",           "text",      NA,            "",             list(width = 0.6),
     "pct_assigned_qced",          "general",    "funkyrect", "transcripts", "% Transcripts", box,
     "volume_final",               "general",    "funkyrect", "general",     "Volume",       box,
@@ -99,9 +99,8 @@ plot_benchmark_heatmap <- function(df_funky, out_file, metric_labels, family = "
     mutate(across(c(xmin, xmax, ymin, ymax), as.numeric))
   col_x <- function(i) with(filter(pos, label_value == column_info$name[column_info$id == i])[1, ], c(xmin, xmax))
   rows <- pos %>% filter(row_id %in% df_funky$id) %>% group_by(row_id) %>% summarise(y = (min(ymin) + max(ymax)) / 2)
-  z <- col_x("low_z_integrity_vs_tissue")
-  na <- bind_rows(tibble(row_id = df_funky$id[df_funky$na_ficture], x = mean(col_x("ficture_f1_score"))),
-                  tibble(row_id = df_funky$id[df_funky$na_z], x = mean(z))) %>% left_join(rows, by = "row_id")
+  z <- col_x("tbs_low_z_integrity")
+  na <- tibble(row_id = df_funky$id[df_funky$na_ficture], x = mean(col_x("ficture_f1_score"))) %>% left_join(rows, by = "row_id")
   hdr <- which(sapply(p$layers, function(l) inherits(l$geom, "GeomText")))
   p$layers[[hdr]]$data <- mutate(p$layers[[hdr]]$data, size = case_when(label_value %in% column_groups$level1 ~ fs(4.2, 5), size == fs(3.3, 4) ~ size, TRUE ~ fs(size)))
   # two-line density header: centre the lines on each other, keep the start at the column
