@@ -1,4 +1,17 @@
 # Cell segmentation benchmark
+Benchmark of cell segmentation methods on 2D and 3D MERFISH data (manuscript in preparation)
+
+## Methods
+| Type | Methods |
+|---|---|
+| Image-based | Cellpose, Cellpose-SAM, CellSAM |
+| Transcript-based | Baysor, ComSeg, Proseg |
+| Frameworks | Sopa, VPT |
+| Segmentation-free | Ficture, Ovrlpy |
+
+## Evaluation
+- Marker gene F1 score, mutually exclusive co-expression rate (MECR), z integrity, cell type silhouette score, agreement with a segmentation-free reference
+- Downstream effects on cell-type composition, differential expression and spatial analyses
 
 ## Repository structure
 - `cellseg_benchmark/`: package
