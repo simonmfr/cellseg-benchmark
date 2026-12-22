@@ -1,4 +1,7 @@
 # Cell segmentation benchmark
+
+[![tests](https://github.com/simonmfr/cellseg-benchmark/actions/workflows/tests.yml/badge.svg)](https://github.com/simonmfr/cellseg-benchmark/actions/workflows/tests.yml)
+
 Benchmark of cell segmentation methods on 2D and 3D MERFISH data (manuscript in preparation)
 
 ## Methods
@@ -29,6 +32,14 @@ pre-commit install
 pre-commit run --all-files  # optional: check whole codebase
 ```
 The hook checks changed files on every commit. Fix reported errors, re-add, commit again. Skip once with `git commit --no-verify`. Manual run: `ruff format && ruff check --fix`.
+
+### Tests
+Tests in `tests/` run on small synthetic data, locally and on every push and pull request (GitHub Actions).
+```
+pip install -e ".[test]"
+pytest            # synthetic tests; data checks skip without data/
+pytest -m data    # on the cluster: checks on the processed data
+```
 
 ## Container setup (enroot, LRZ)
 Run enroot on a compute node. Images in `misc/enroot_images/testing/`: `segmentation.sqsh` (envs `segmentation`, `SIS_segmentation`), `analysis.sqsh` (envs `seg_postprocessing`, `analysis`).
