@@ -1,4 +1,4 @@
-# Cell segmentation benchmark
+# MERFISH cell segmentation benchmark
 
 [![tests](https://github.com/simonmfr/cellseg-benchmark/actions/workflows/tests.yml/badge.svg)](https://github.com/simonmfr/cellseg-benchmark/actions/workflows/tests.yml)
 
