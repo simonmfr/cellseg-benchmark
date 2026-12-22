@@ -259,8 +259,7 @@ def annotation_qc_summary(adata):
 
 
 def process_adata(adata, seg_method, logger):
-    """
-    Preprocess AnnData object.
+    """Preprocess AnnData object.
 
         - Filter cells
         - Normalize count data by cell volume
@@ -323,8 +322,7 @@ def process_adata(adata, seg_method, logger):
 
 
 def plot_metric_distributions(df, out_path, file_name):
-    """
-    Plots histograms of raw MapMyCell metrics (correlations, probabilities, and runner-up metrics) for "CLAS" and "SUBC".
+    """Plots histograms of raw MapMyCell metrics (correlations, probabilities, and runner-up metrics) for "CLAS" and "SUBC".
 
     For detailed explanation of MapMyCells output see https://github.com/AllenInstitute/cell_type_mapper/blob/main/docs/output.md.
     """
@@ -355,8 +353,7 @@ def plot_metric_distributions(df, out_path, file_name):
 
 
 def process_mapmycells_output(json_results):
-    """
-    Process MapMyCells JSON output into pd.DataFrame per cell with cell type labels, correlations, probabilities, and runner-up metrics.
+    """Process MapMyCells JSON output into pd.DataFrame per cell with cell type labels, correlations, probabilities, and runner-up metrics.
 
     For detailed explanation of MapMyCells output see https://github.com/AllenInstitute/cell_type_mapper/blob/main/docs/output.md.
     """
@@ -678,8 +675,7 @@ def annotate_cells_by_score(
 
 
 def update_explorer(path, adata):
-    """
-    Update explorer files.
+    """Update explorer files.
 
     Args:
         path: path to sdata.zarr and sdata.explorer

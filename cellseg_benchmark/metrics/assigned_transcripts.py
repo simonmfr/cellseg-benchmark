@@ -1,14 +1,15 @@
 import pathlib
 import warnings
 
+import matplotlib.patches as mpatches
+import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import spatialdata as sd
-import matplotlib.pyplot as plt
-import matplotlib.patches as mpatches
 
 from .. import _constants
 from .utils import clean_method_name
+
 
 def compute_assigned_transcripts(
     adata,
@@ -17,8 +18,7 @@ def compute_assigned_transcripts(
     base_path: str | pathlib.Path,
     **kwargs
 ) -> pd.DataFrame:
-    """
-    Compute per-gene assigned transcript statistics by combining assigned counts from adata with total detected transcripts from transcript table.
+    """Compute per-gene assigned transcript statistics by combining assigned counts from adata with total detected transcripts from transcript table.
 
     Args:
         adata: AnnData containing the samples to process; sample labels are expected in `adata.obs["sample"]`.
@@ -60,9 +60,9 @@ def _total_transcripts(
     adata,
     base_path: str | pathlib.Path,
 ) -> pd.DataFrame:
-    """
-    Count total detected transcripts per gene per sample from the raw
-    transcript table (`points.parquet`) of each sample.
+    """Count total detected transcripts per gene per sample.
+
+    Uses the raw transcript table (`points.parquet`) of each sample.
 
     Returns:
         DataFrame with columns ["sample", "gene", "total_count"].
@@ -105,8 +105,7 @@ def _assigned_transcripts(
     layer: str = "counts",
     raw_table_key: str = "table",
 ) -> pd.DataFrame:
-    """
-    Compute per-gene assigned transcript counts per sample.
+    """Compute per-gene assigned transcript counts per sample.
 
     Uses QC-ed counts from `adata.layers[layer]` and, if available, loads the
     corresponding pre-QC adata from `sdata.zarr`.
@@ -167,8 +166,7 @@ def plot_assigned_transcripts(
     methods: list | None = None,
     reverse: bool = False,
 ):
-    """
-    Plot assigned transcript percentages per segmentation method.
+    """Plot assigned transcript percentages per segmentation method.
 
     Args:
         cohort: Cohort name used to locate the results CSV.
@@ -338,8 +336,7 @@ def plot_assigned_transcripts_heatmap(
     show: bool = True,
     save: bool = True,
 ):
-    """
-    Plot heatmap of per-gene assigned transcript percentages.
+    """Plot heatmap of per-gene assigned transcript percentages.
 
     When selecting multiple methods, genes are ranked by their mean value across all selected methods.
 

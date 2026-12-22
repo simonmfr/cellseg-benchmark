@@ -1,5 +1,4 @@
 #!/usr/bin/env python
-import argparse
 import gzip
 import io
 import logging
@@ -14,7 +13,9 @@ import sopa
 import spatialdata as sd
 import spatialdata_io
 
+
 def determine_image(sdata, idx):
+    """Name of the image of z level idx."""
     for image_name in sdata.images.keys():
         if image_name.split("_")[-1] == idx:
             return image_name
@@ -28,8 +29,7 @@ def compute_3D_intensities(
         boundary_path: Optional[str|pathlib.Path]=None,
         boundary_key: Optional[str]=None,
         logger: Optional[logging.Logger]=None) -> None:
-    """Computation of 3D intensities for 3D methods
-    """
+    """Compute 3D intensities for 3D methods."""
     if logger is None:
         logger = logging.getLogger("intensities_3D")
         logger.setLevel(logging.INFO)

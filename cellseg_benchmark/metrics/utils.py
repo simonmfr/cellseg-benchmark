@@ -1,10 +1,10 @@
-import math
-import os
-import re
-import subprocess
 import datetime
 import io
+import math
+import os
 import pathlib
+import re
+import subprocess
 import warnings
 
 import anndata as ad
@@ -261,9 +261,7 @@ def export_job_metrics_tsv(
     ref_file_path=f"{_constants.BASE_PATH}/misc/logs/run_log.tsv",
     out_dir=f"{_constants.BASE_PATH}/misc/extracted_job_stats",
 ):
-    """Export aggregated Slurm job metrics for all jobids in ref_file_path to:
-    <out_dir>/YYYYMMDD_job_data.tsv.
-    """
+    """Export aggregated Slurm job metrics for all jobids in ref_file_path to <out_dir>/YYYYMMDD_job_data.tsv."""
     legacy = pathlib.Path(ref_file_path).parent / "job_runs.tsv"
     if legacy.exists():
         raise FileNotFoundError(f"Obsolete {legacy} must be merged into run_log.tsv and deleted.")

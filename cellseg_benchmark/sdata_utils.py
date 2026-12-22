@@ -2,6 +2,7 @@
 import json
 
 import dask
+
 dask.config.set({'dataframe.query-planning': False})
 
 import ast
@@ -14,14 +15,14 @@ from os.path import join
 from typing import Dict, List, Optional
 
 import geopandas as gpd
+import joblib
 import numpy as np
 import pandas as pd
-import spatialdata as sd
-import spatialdata_io
-import joblib
 import scipy.spatial as ss
 import shapely
 import shapely.ops
+import spatialdata as sd
+import spatialdata_io
 from tqdm import tqdm
 
 from . import _constants
@@ -531,7 +532,7 @@ def calculate_volume(
             if logger is not None:
                 logger.warning(f"z-level data is not integer for {seg_method}. Converting to int")
             if boundaries.dtypes[z_level_name] != "int":
-                if boundaries.dtypes[z_level_name] == "str" or boundaries.dtypes[z_level_name] == object:
+                if boundaries.dtypes[z_level_name] in ("str", "object"):
                     boundaries[z_level_name] = boundaries[z_level_name].astype(float)
                 boundaries[z_level_name] = boundaries[z_level_name].astype(int)
         try:
@@ -1146,6 +1147,7 @@ def add_visium_boundaries(
     diameter_um: float = 55.0,
     circle_resolution: int = 16,
 ):
+    """Add a hexagonal grid of Visium-like circular spots covering all transcripts as shapes out_name."""
     pts = sdata.points[points_key]
 
     xy = pts[[x_col, y_col]]

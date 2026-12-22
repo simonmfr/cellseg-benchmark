@@ -32,6 +32,7 @@ dependencies = [
     "scikit-learn",
     "scipy",
     "seaborn",
+    "setuptools<81",
     "shapely>=2",
     "sopa==2.0.6",
     "spatialdata<0.6.0",
@@ -42,9 +43,14 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+test = ["pytest"]
 
 [tool.setuptools.packages.find]
 include = ["cellseg_benchmark*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["data: needs the processed data under data/ (skipped elsewhere)"]
 
 [tool.ruff]
 # Exclude a variety of commonly ignored directories.
@@ -89,8 +95,8 @@ target-version = "py312"
 # Isort (`I`), pep8-naming (`N`), pydocstyle (`D`, google convention as set below)
 # Bugbear (`B`), flake8-builtins (`A`)
 select = ["E", "F", "I", "D", "A"]
-# Ignore: E501 line too long, D100 docstring in public module, D104 Docstring in public package
-ignore = ["E501", "F403", "D100", "D104"]
+# Ignore: E501 line too long, D100 docstring in public module, D104 Docstring in public package, D417 undocumented argument
+ignore = ["E501", "F403", "D100", "D104", "D417"]
 
 # Allow fix for all enabled rules (when `--fix`) is provided.
 fixable = ["ALL"]
@@ -104,6 +110,9 @@ dummy-variable-rgx = "^(_+|(_+[a-zA-Z0-9_]*[a-zA-Z0-9]+?))$"
 "*.ipynb" = ["D"]
 # scripts locate the repo before importing it
 "scripts/**" = ["E402"]
+"tests/**" = ["D"]
+# dask config must be set before spatialdata is imported
+"cellseg_benchmark/sdata_utils.py" = ["E402"]
 
 [tool.ruff.lint.pydocstyle]
 convention = "google"
