@@ -1,4 +1,3 @@
-import os
 from pathlib import Path
 
 import matplotlib.pyplot as plt
@@ -900,7 +899,7 @@ def plot_negative_marker_purity(cohort, results_suffix, show=False):
     scores_df['method'] = scores_df['method'].map(utils.clean_method_name)
     scores_df['method'] = pd.Categorical(scores_df['method'], categories=method_order, ordered=True)
 
-    fig = plt.figure(figsize=(14, 6))
+    plt.figure(figsize=(14, 6))
     ax = sns.barplot(
         data=scores_df,
         x="method",

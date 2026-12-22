@@ -1,11 +1,11 @@
 import ast
 import warnings
 
+import dask
+import dask.diagnostics
 import numpy as np
 import pandas as pd
 import scanpy as sc
-import dask
-import dask.diagnostics
 import scipy.spatial as ss
 import shapely
 

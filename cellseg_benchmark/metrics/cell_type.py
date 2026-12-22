@@ -133,8 +133,8 @@ def plot_cell_type_distribution(cohort, results_suffix, methods=None, show=False
         ax.set(xlabel="", ylabel="Cells (%)", ylim=(0, 100), yticks=[0, 50, 100], xlim=(-0.6, df_pct.shape[1] - 0.4))
         ax.tick_params(axis="x", length=0, rotation=90)
         ax.spines[["top", "right", "bottom"]].set_visible(False)
-        h, l = ax.get_legend_handles_labels()
-        ax.legend(h[::-1], l[::-1], loc="center left", bbox_to_anchor=(1.01, 0.5), frameon=False,
+        handles, labels = ax.get_legend_handles_labels()
+        ax.legend(handles[::-1], labels[::-1], loc="center left", bbox_to_anchor=(1.01, 0.5), frameon=False,
                   handlelength=0.8, handleheight=0.8, labelspacing=0.2, borderaxespad=0)
 
     plot_path = results_file.parent / "plots"

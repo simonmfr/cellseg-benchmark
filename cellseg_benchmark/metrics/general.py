@@ -3,16 +3,16 @@ from pathlib import Path
 import anndata as ad
 import geopandas as gpd
 import h5py
-
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import seaborn as sns
 import shapely
 
-from . import utils
 from .. import _constants
 from ..adata_utils import plot_spatial_multiplot
+from . import utils
+
 
 def _extract_stats(df, columns, celltype_name="cell_type_revised"):
     """Extract and save per-sample and per-celltype mean stats from adata.obs.

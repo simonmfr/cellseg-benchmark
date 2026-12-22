@@ -5,16 +5,16 @@ import re
 from os.path import isfile, join
 from typing import List, Optional, Sequence, Tuple
 
+import anndata as ad
 import matplotlib as mpl
+import matplotlib.path
 import matplotlib.pyplot as plt
+import mpl_toolkits.axes_grid1
 import numpy as np
 import pandas as pd
 import scanpy as sc
 import scipy.sparse as sp
 import seaborn as sns
-import anndata as ad
-import matplotlib.path
-import mpl_toolkits.axes_grid1
 from tqdm import tqdm
 
 from . import _constants

@@ -252,7 +252,7 @@ def plot_ficture_f1(
             / "metrics"
             / cohort
             / "ficture"
-            / f"ficture_f1.csv"
+            / "ficture_f1.csv"
     )
 
     plot_path = results_file.parent / "plots"
@@ -324,13 +324,13 @@ def plot_ficture_f1(
     plt.xticks(rotation=45, ha="right")
     plt.ylabel("F1 Score")
     plt.ylim(0, 1)
-    plt.title(f"Ficture macro F1 Score Distribution")
+    plt.title("Ficture macro F1 Score Distribution")
     plt.tight_layout()
 
     if show:
         plt.show()
     fig.savefig(
-        plot_path / f"ficture_f1_macro_score.png",
+        plot_path / "ficture_f1_macro_score.png",
         bbox_inches="tight",
     )
     plt.show()
@@ -361,12 +361,12 @@ def plot_ficture_f1(
     plt.xticks(rotation=45, ha="right")
     plt.ylabel("F1 Score")
     plt.ylim(0, 1)
-    plt.title(f"Ficture micro F1 Score Distribution")
+    plt.title("Ficture micro F1 Score Distribution")
     plt.tight_layout()
     if show:
         plt.show()
     fig.savefig(
-        plot_path / f"ficture_f1_micro_score.png",
+        plot_path / "ficture_f1_micro_score.png",
         bbox_inches="tight",
     )
     plt.show()
@@ -396,12 +396,12 @@ def plot_ficture_f1(
     plt.xticks(rotation=45, ha="right")
     plt.ylabel("F1 Score")
     plt.ylim(0, 1)
-    plt.title(f"Ficture F1 Score Distribution per Cell Type for all methods")
+    plt.title("Ficture F1 Score Distribution per Cell Type for all methods")
     plt.tight_layout()
     if show:
         plt.show()
     fig.savefig(
-        plot_path / f"ficture_f1_all_cell_type_distribution.png",
+        plot_path / "ficture_f1_all_cell_type_distribution.png",
         bbox_inches="tight",
     )
     plt.show()
