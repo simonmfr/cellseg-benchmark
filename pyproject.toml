@@ -42,8 +42,6 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-# only used by notebooks/what_is_this
-viz3d = ["pyvista"]
 
 [tool.setuptools.packages.find]
 include = ["cellseg_benchmark*"]
